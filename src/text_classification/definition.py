@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import combinations
 from math import isfinite
-from typing import Literal, Union
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -277,8 +277,8 @@ def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)
 
 
-Value = Union[Class, int, float, str]
-Unit = Union[Document, Entity, DirectedRelation, UndirectedRelation]
+Value = Class | int | float | str
+Unit = Document | Entity | DirectedRelation | UndirectedRelation
 
 
 @dataclass(frozen=True)
