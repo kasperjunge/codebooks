@@ -1,86 +1,71 @@
-# text-classification
+# codebooks
 
-A precise definition of text annotation and classification, as a Python package, with
-verifiers that enforce it. It has no dependencies.
+A command-line tool for developing a codebook: a description of what to mark in a set of
+texts, which questions to answer about them, and how to decide.
 
-## Concepts
+It is made for an AI agent that reads unstructured text in a complex domain and works out
+how to structure it. The agent does the reading and judging. The tool checks its files,
+keeps versions, and shows what needs attention. It never calls a model.
 
-| Concept | In short |
-|---|---|
-| **Document** | The text |
-| **Span** | A contiguous piece of the text |
-| **Entity** | A thing that a Span mentions |
-| **Relation** | A link between two Entities or two Documents, directed or undirected |
-| **Class** | A name with a definition, possibly with a parent and Fields |
-| **Field** | A property that things of a Class can have: Classes, a number or free text |
-| **Label** | A Class given to a Document, Entity or Relation |
-| **Annotation Schema** | The Classes to use in a task, and how many of them one thing can get |
+## How it works
 
-An annotation is a set of Labels.
+A codebook is a blank form. An annotation file is that form filled in for one text. The
+agent drafts the codebook, fills it in for real texts, and uses what doesn't fit to
+improve it.
 
-The exact rules are in the docstrings in
-[definition.py](src/text_classification/definition.py).
+| | Codebook | Annotations of one text |
+|---|---|---|
+| **Things** | Mention types: "mark every burial mound" | Mentions: "a long barrow" is one |
+| **Links** | Relation types: "mark where finds were made" | Relations: the axe was found in the barrow |
+| **Questions** | Attributes: "what kind of fieldwork?" | Answers: excavation |
 
-## Example
+Every choice can also be answered with `nothing_fits` (something may be missing from the
+codebook) or `unsure` (a definition may be unclear). A question left out means that nobody
+has looked.
 
-```python
-from text_classification import (
-    AllowedClasses,
-    AllowedRelation,
-    AnnotationSchema,
-    Class,
-    DirectedRelation,
-    Document,
-    Entity,
-    Label,
-    Span,
-    verify_annotation,
-    verify_schema,
-)
+## Install
 
-person = Class("person", "A named human being.")
-place = Class("place", "A named location.")
-lives_in = Class("lives_in", "The person has their home in the place.")
-
-schema = AnnotationSchema(
-    entities=(AllowedClasses("multi-class", (person, place)),),
-    relations=(
-        AllowedRelation(
-            person, place, directed=True, allowed=AllowedClasses("binary", (lives_in,))
-        ),
-    ),
-)
-assert verify_schema(schema) == []
-
-document = Document("d1", "Anna lives in Aarhus.")
-
-
-def entity(quote):
-    start = document.text.index(quote)
-    return Entity(Span(document, start, start + len(quote)))
-
-
-anna, aarhus = entity("Anna"), entity("Aarhus")
-annotation = {
-    Label(anna, person),
-    Label(aarhus, place),
-    Label(DirectedRelation(anna, aarhus), lives_in),
-}
-assert verify_annotation(annotation, schema) == []
+```bash
+uv tool install .      # in a clone of this repository
 ```
 
-An object that is wrong in itself, such as an empty Span, raises `ValueError` when it is
-created. The verifiers in [verify.py](src/text_classification/verify.py) check how objects
-fit together. They return a list of problems, and an empty list means valid.
+To teach an agent to use it, copy [skills/codebooks-cli](skills/codebooks-cli) to where
+your agent finds skills. For Claude Code that is `~/.claude/skills/`, or `.claude/skills/`
+in a project.
 
-## Not covered yet
+## Commands
 
-- A Field that points to a Class with Fields of its own.
-- A unit of measurement on a number. Put it in the Field name, such as `height_m`.
-- Relations from an Entity to a Document, or to another Relation.
-- Comparing Labels at different levels of the hierarchy.
+```bash
+codebooks init monuments --purpose "Compare monuments across excavation reports."
+codebooks check monuments     # find mistakes, and how to fix them
+codebooks save monuments --reason "First draft from five reports"
+codebooks status monuments    # what to annotate, recheck or reconsider
+codebooks guide monuments     # write a readable guide.md
+```
 
-- Saving and loading schemas and annotations.
+The file formats, with a complete example, are in
+[the skill](skills/codebooks-cli/SKILL.md).
+
+## Rules worth knowing
+
+- **An id never changes.** A name and a definition can.
+- **Saved entries are retired, not deleted,** so old annotations keep their meaning.
+- **An annotation file names the codebook version it follows** and is checked against that
+  version. `status` works out which texts a later change affects.
+- **Texts never change.** `check` reports a text that differs from the last saved version.
+
+## Not covered
+
+- Two mentions of the same thing are not joined together (coreference).
+- Events with named roles, and mentions made of several separate pieces.
+- Links between texts.
+- Comparing several annotators. There is one annotation file per text.
+- Anything other than text.
+
+## Background
+
+[wiki/terms-and-practices.md](wiki/terms-and-practices.md) records what other fields call
+these things, and how they develop category systems.
 
 ## Development
 

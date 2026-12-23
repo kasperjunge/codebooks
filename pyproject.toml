@@ -1,10 +1,13 @@
 [project]
-name = "text-classification"
+name = "codebooks"
 version = "0.1.0"
-description = "A precise definition of text classification, with verifiers that enforce it"
+description = "A command-line tool for developing a codebook: what to mark up in a set of texts, and how"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pyyaml>=6"]
+
+[project.scripts]
+codebooks = "codebooks.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
@@ -14,7 +17,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/text_classification"]
+packages = ["src/codebooks"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
