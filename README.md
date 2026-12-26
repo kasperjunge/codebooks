@@ -178,3 +178,7 @@ See the [brand guide](BRAND.md) for Tabby, the project colors and the GitHub soc
 ## License
 
 [MIT](LICENSE)
+
+<p align="center">
+  <img src="assets/tabby/sleeping.png" width="120" alt="Tabby asleep on a stack of books">
+</p>
