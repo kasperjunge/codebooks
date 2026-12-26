@@ -6,6 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from codebooks import terminal
 from codebooks.guide import guide
 from codebooks.project import Project, ProjectError, create, load, save
 from codebooks.status import status
@@ -17,14 +18,25 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return arguments.run(arguments)
     except ProjectError as error:
-        print(error, file=sys.stderr)
+        terminal.message(str(error), "!", error=True)
     except OSError as error:
-        print(f"{error.filename or 'File'}: {error.strerror}", file=sys.stderr)
+        terminal.message(f"{error.filename or 'File'}: {error.strerror}", "!", error=True)
     return 1
 
 
+class Parser(argparse.ArgumentParser):
+    def __init__(self, **kwargs):
+        # Python 3.14 added its own help colors. Apply our palette only once.
+        if sys.version_info >= (3, 14):
+            kwargs["color"] = False
+        super().__init__(**kwargs)
+
+    def format_help(self) -> str:
+        return terminal.help_page(super().format_help(), self.prog)
+
+
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog="codebooks",
         description="Develop a codebook: what to mark in a set of texts, and how.",
     )
@@ -51,7 +63,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _init(arguments) -> int:
     create(arguments.folder, arguments.purpose)
-    print(f"Created {arguments.folder / 'codebook.yaml'}.")
+    terminal.message(f"Created {arguments.folder / 'codebook.yaml'}.")
     print(f"Put the texts in {arguments.folder / 'texts'}, one .txt file each.")
     return 0
 
@@ -61,7 +73,9 @@ def _check(arguments) -> int:
     if problems := project.problems + project.annotation_problems:
         _show_problems(problems)
         return 1
-    print(f"No problems. Texts: {len(project.texts)}, annotated: {len(project.annotations)}.")
+    terminal.message(
+        f"No problems. Texts: {len(project.texts)}, annotated: {len(project.annotations)}."
+    )
     return 0
 
 
@@ -70,18 +84,20 @@ def _status(arguments) -> int:
     if project.annotation_problems:
         _show_problems(project.annotation_problems)
         raise ProjectError("Fix the problems first.")
-    print(status(project, arguments.all))
+    print(terminal.status_page(status(project, arguments.all)))
     return 0
 
 
 def _save(arguments) -> int:
     project = _load_valid(arguments.folder)
     version = save(project, arguments.reason)
-    print(f"Saved version {version.number}:")
+    terminal.message(f"Saved version {version.number}:")
     for change in version.changes:
         print(f"  - {change}")
     if project.annotation_problems:
-        print("There are mistakes in the annotations. Run `codebooks check` to see them.")
+        terminal.message(
+            "There are mistakes in the annotations. Run `codebooks check` to see them.", "!"
+        )
     return 0
 
 
@@ -91,7 +107,7 @@ def _guide(arguments) -> int:
         raise ProjectError("There is no saved version yet. Run `codebooks save` first.")
     path = arguments.folder / "guide.md"
     path.write_text(guide(project.versions), encoding="utf-8", newline="\n")
-    print(f"Wrote {path} from version {project.latest.number}.")
+    terminal.message(f"Wrote {path} from version {project.latest.number}.")
     return 0
 
 
@@ -106,7 +122,7 @@ def _load_valid(folder: Path) -> Project:
 
 def _show_problems(problems: list[str]) -> None:
     count = len(problems)
-    print(f"{count} problem{'s' if count > 1 else ''}:")
+    terminal.message(f"{count} problem{'s' if count > 1 else ''}:", "!")
     for problem in problems:
         print(f"  - {problem}")
 

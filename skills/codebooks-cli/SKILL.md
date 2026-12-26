@@ -16,6 +16,9 @@ annotations.
 If `codebooks` is not found, ask the user how to install it. In a clone of its
 repository, `uv run codebooks` works.
 
+In an interactive terminal, headings and counts use color. Set `NO_COLOR=1`
+for plain output. Redirected output is already plain.
+
 ## Before you start
 
 Agree on the **purpose** with the user. It decides which distinctions matter, so don't

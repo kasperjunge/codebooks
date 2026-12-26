@@ -73,6 +73,17 @@ book. Use the original [Tabby artwork](assets/tabby.png) and set the name in
 Use the banner as the README heading with “codebooks” as its alt text. Keep
 the tagline below it as regular text so it can wrap on phones.
 
+## Terminal
+
+Keep Tabby in `codebooks --help`. Show the tagline beside Tabby when it fits.
+Use teal (ANSI 37 in the 256-color palette) for headings and ginger (208)
+for commands, options and section counts. Let the terminal choose the text
+and background colors.
+
+Use `+` for success and `!` for problems. Keep the
+meaning in the words so the message still makes sense in plain text.
+Redirected streams, `NO_COLOR` and `TERM=dumb` get the plain output.
+
 ## GitHub social preview
 
 The [upload-ready PNG](assets/social-preview.png) is 1280 × 640 pixels.
