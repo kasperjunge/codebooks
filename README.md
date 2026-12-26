@@ -38,18 +38,10 @@ A codebook is a blank form. An annotation file is that form filled in for one te
 | **Links** | Relation types: "mark where finds were made" | Relations: the axe was found in the barrow |
 | **Questions** | Attributes: "what kind of fieldwork?" | Answers: excavation |
 
-The agent goes round a loop until new texts stop teaching it anything:
+The agent tests the codebook on new texts. Each passage that doesn’t fit
+is a chance to improve a definition or add a category.
 
-```mermaid
-flowchart LR
-    A[Read a few texts] --> B[Draft the codebook]
-    B --> C[check and save]
-    C --> D[Annotate new texts]
-    D --> E[status]
-    E --> F[Revise the codebook]
-    F --> C
-    E -- new texts change nothing --> G[guide]
-```
+![Read a few texts and draft the codebook. Check and save, annotate new texts, then run status. If something doesn’t fit, revise the codebook and repeat from check and save. When varied new texts need no changes and all rechecks are done, write the guide.](assets/workflow.png)
 
 `status` is where the learning happens. After one round on the example in
 [the skill](skills/codebooks-cli/SKILL.md), it says:
