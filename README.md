@@ -47,8 +47,14 @@ is a chance to improve a definition or add a category.
 
 ![Read a few texts and draft the codebook. Check and save, annotate new texts, then run status. If something doesn’t fit, revise the codebook and repeat from check and save. When varied new texts need no changes and all rechecks are done, write the guide.](assets/workflow.png)
 
-`status` is where the learning happens. After one round on the example in
-[the skill](skills/codebooks-cli/SKILL.md), it says:
+In the [excavation report example](skills/codebooks-cli/SKILL.md), `codebooks status`
+shows two decisions to revisit. No mention type fits “its eastern end”, and
+the pottery points to two possible periods.
+
+![Terminal excerpt from codebooks status monuments showing one text left to annotate, one Nothing fits and one Unsure.](assets/terminal.png)
+
+<details>
+<summary>Read the full terminal output as text</summary>
 
 ```text
 $ codebooks status monuments
@@ -67,10 +73,25 @@ Unsure, so a definition may be unclear (1)
 
 Not used in any text (3)
   - category `survey` of `report_kind`
-  ...
+  - category `neolithic` of `period`
+  - category `bronze_age` of `period`
+
+Without `not_when` or examples (10)
+  - attribute `report_kind`: no not_when or examples
+  - category `excavation` of `report_kind`: no not_when or examples
+  - category `survey` of `report_kind`: no not_when or examples
+  - attribute `period`: no not_when or examples
+  - category `neolithic` of `period`: no not_when or examples
+  - category `bronze_age` of `period`: no not_when or examples
+  - mention type `burial_mound`: no examples
+  - attribute `length_m`: no not_when or examples
+  - mention type `find`: no examples
+  - relation type `found_in`: no not_when or examples
 
 Stopping signal: 1 new text fully annotated since something was last added, retired or restored (version 1)
 ```
+
+</details>
 
 When the codebook changes, `status` also lists which earlier texts need rechecking, and
 why.
