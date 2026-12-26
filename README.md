@@ -21,6 +21,19 @@ What you end up with:
 - **Annotated texts**, each tied to the codebook version it was annotated with.
 - **A readable guide**, for the people or models that will annotate the rest.
 
+## Where do codebooks come from?
+
+In qualitative content analysis, researchers use a codebook to define categories and
+show when each applies. That helps them make consistent decisions across texts and
+compare, for example, the reasons people give in interviews for leaving a job.
+
+`codebooks` also draws on linguistic annotation and information extraction. By marking
+mentions and the relations between them, you can compare which objects were found in
+which kinds of monuments across excavation reports.
+
+See [Terms and practices](wiki/terms-and-practices.md) for more on these fields and their
+methods.
+
 ## Why not just prompt for a taxonomy?
 
 | Asking a model for categories | Developing a codebook with `codebooks` |
@@ -140,12 +153,6 @@ The words we use are defined in [GLOSSARY.md](GLOSSARY.md).
 - Links between texts.
 - Comparing several annotators. There is one annotation file per text.
 - Anything other than text.
-
-## Background
-
-The approach borrows from qualitative content analysis, linguistic annotation and
-information extraction. [wiki/terms-and-practices.md](wiki/terms-and-practices.md) records
-what those fields call these things, and how they develop category systems, with sources.
 
 ## Development
 
