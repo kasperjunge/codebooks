@@ -114,6 +114,9 @@ def read_annotation(raw: Any, text: str) -> dict[str, Any]:
             relations.append(
                 {
                     "type": mention_type(r.get("type")),
+                    "type_reason": r["type"].get(UNSURE)
+                    if isinstance(r.get("type"), dict)
+                    else None,
                     "from": str(r.get("from")),
                     "to": str(r.get("to")),
                     "answers": answers(r.get("answers")),

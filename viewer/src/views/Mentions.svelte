@@ -19,7 +19,7 @@
   const choices = $derived.by(() => {
     const out = [];
     const C = S.idx.counts;
-    for (const t of S.book.mention_types) {
+    for (const t of S.book?.mention_types || []) {
       const n = C.mention_types[t.id]?.mentions || 0;
       if (t.retired && !n) continue;
       out.push({ group: 'Mention types', label: `${typeName(t.id)} (${num(n)})`, q: { type: t.id } });
@@ -71,6 +71,7 @@
 </script>
 
 <div class="space-y-4">
+  <a class="text-link" href={entry ? '#/codebook?entry=' + encodeURIComponent(current.attr && current.value && S.M.cats[current.attr]?.[current.value] ? current.attr + ':' + current.value : entry.id) : '#/codebook'}>← Codebook</a>
   <div class="card preset-filled-surface-100-900 p-3 flex flex-wrap items-center gap-x-5 gap-y-3">
     <select class="select text-sm w-full md:w-auto md:max-w-md" value={key(current)} onchange={(e) => go('#/mentions?' + qs(JSON.parse(e.currentTarget.value)))}>
       {#each groupsOf as group}

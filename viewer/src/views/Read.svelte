@@ -1,108 +1,85 @@
 <script>
-  // Whole texts one after another, every mention marked: for reading the annotations.
-  import { untrack } from 'svelte';
-  import { SegmentedControl, Switch } from '@skeletonlabs/skeleton-svelte';
-  import { keep, load, num, shuffled } from '../lib/util.js';
+  import { Switch } from '@skeletonlabs/skeleton-svelte';
+  import { Shuffle, SlidersHorizontal, ListFilter, ChevronLeft, ChevronRight } from '@lucide/svelte';
+  import { num, textLink } from '../lib/util.js';
   import { S, clearFilters, filtersOn, getFiltered } from '../lib/state.svelte.js';
-  import { route, replace } from '../lib/router.svelte.js';
-  import { getText } from '../lib/texts.js';
+  import { route, go, replace } from '../lib/router.svelte.js';
   import MarkControls from '../components/MarkControls.svelte';
-  import TextCard from '../components/TextCard.svelte';
+  import Text from './Text.svelte';
 
-  const R = $state(load('read', { order: 'random', marked: true, seed: 1 }));
-  $effect(() => keep('read', $state.snapshot(R)));
-
-  // Choices can come in the link, e.g. #/read?colour=type&above=kind
-  if (route.q.colour != null) S.colourBy = route.q.colour;
-  if (route.q.above != null) S.above = route.q.above;
-  if (route.q.colour != null || route.q.above != null) replace('#/read');
-
-  const ids = $derived.by(() => {
-    let r = getFiltered().texts.filter((x) => !x.missing && !x.err);
-    if (R.marked) r = r.filter((x) => x.m?.length);
-    if (R.order === 'random') r = shuffled(r, R.seed);
-    else if (R.order === 'most') r = r.slice().sort((a, b) => (b.m?.length || 0) - (a.m?.length || 0));
-    return r.map((x) => x.id);
-  });
-
-  let shown = $state([]);
-  let busy = false;
-  let gen = 0;
-  let end = $state();
+  let marked = $state(false);
+  let options = $state(false);
+  const rows = $derived(getFiltered().texts.filter(r => !marked || r.m?.length));
+  const id = $derived(route.parts[1] ?? rows[0]?.id);
+  const pos = $derived(rows.findIndex(r => r.id === id));
+  const prev = $derived(rows[pos - 1]);
+  const next = $derived(rows[pos + 1]);
 
   $effect(() => {
-    ids;
-    untrack(() => {
-      gen++;
-      busy = false;
-      shown = [];
-      more();
-    });
+    if (route.q.colour != null) S.colourBy = route.q.colour;
+    if (route.q.above != null) S.above = route.q.above;
+    if (route.view === 'read' && id && (!S.filters.q || S.searchIds)) replace(textLink(id));
   });
 
-  async function more() {
-    if (busy) return;
-    const g = gen;
-    const next = ids.slice(shown.length, shown.length + 8);
-    if (!next.length) return;
-    busy = true;
-    try {
-      const ds = await Promise.all(next.map(getText));
-      if (g === gen) shown = [...shown, ...ds];
-    } finally {
-      if (g === gen) {
-        busy = false;
-        // the end may still be in sight
-        requestAnimationFrame(() => end && end.getBoundingClientRect().top < innerHeight + 1000 && more());
-      }
-    }
+  function random() {
+    const others = rows.filter(r => r.id !== id);
+    if (others.length) go(textLink(others[Math.floor(Math.random() * others.length)].id));
   }
 
-  $effect(() => {
-    if (!end) return;
-    const obs = new IntersectionObserver((es) => es.some((x) => x.isIntersecting) && more(), { rootMargin: '1000px' });
-    obs.observe(end);
-    return () => obs.disconnect();
-  });
+  function step(e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input, select, textarea, [role=dialog]')) return;
+    if (['ArrowLeft', 'k'].includes(e.key) && prev) go(textLink(prev.id));
+    if (['ArrowRight', 'j'].includes(e.key) && next) go(textLink(next.id));
+  }
 </script>
 
-<div class="max-w-4xl mx-auto space-y-4">
-  <div class="card preset-filled-surface-100-900 p-3 flex flex-wrap items-center gap-x-5 gap-y-3">
-    <SegmentedControl value={R.order} onValueChange={(e) => (R.order = e.value)}>
-      <SegmentedControl.Control class="p-1">
-        <SegmentedControl.Indicator />
-        {#each [['random', 'Random'], ['id', 'By id'], ['most', 'Most mentions']] as [v, l]}
-          <SegmentedControl.Item value={v} class="btn-sm">
-            <SegmentedControl.ItemText>{l}</SegmentedControl.ItemText>
-            <SegmentedControl.ItemHiddenInput />
-          </SegmentedControl.Item>
-        {/each}
-      </SegmentedControl.Control>
-    </SegmentedControl>
-    {#if R.order === 'random'}
-      <button class="btn btn-sm preset-tonal" onclick={() => R.seed++}>↻ Shuffle</button>
-    {/if}
-    <Switch checked={R.marked} onCheckedChange={(e) => (R.marked = e.checked)}>
-      <Switch.Control><Switch.Thumb /></Switch.Control>
-      <Switch.Label class="text-sm">Only texts with mentions</Switch.Label>
-      <Switch.HiddenInput />
-    </Switch>
-    <MarkControls />
-    <span class="text-sm opacity-70 ml-auto">
-      {num(ids.length)} texts
-      {#if filtersOn()}
-        · <a class="anchor" href="#/texts">filtered</a>
-        <button class="btn btn-sm preset-tonal py-0" onclick={clearFilters}>Clear</button>
-      {:else}
-        · <a class="anchor" href="#/texts">filter</a>
-      {/if}
-    </span>
+<svelte:window onkeydown={step} />
+<div class="reader mx-auto space-y-4">
+  <div class="toolbar">
+    <a class={["tool", {"filtered": filtersOn()}]} aria-label="Filter texts" href="#/texts" title="Search and filter texts">
+      <ListFilter size={17} /><span class="hidden sm:inline">{filtersOn() ? 'Filtered texts' : 'Texts'}</span>
+    </a>
+    {#if filtersOn()}<button class="tool" onclick={clearFilters}>Clear</button>{/if}
+    <div class="pager">
+      <a class="tool" aria-label="Previous text" href={prev ? textLink(prev.id) : null}><ChevronLeft size={18}/><span class="hidden sm:inline">Previous</span></a>
+      <span class="muted text-xs tabular-nums">{pos >= 0 ? num(pos + 1) : '–'} / {num(rows.length)}</span>
+      <button class="tool" aria-label="Random text" title="Random text" disabled={!rows.some(r => r.id !== id)} onclick={random}>
+        <Shuffle size={17}/><span class="hidden sm:inline">Random</span>
+      </button>
+      <a class="tool filled" aria-label="Next text" href={next ? textLink(next.id) : null}><span class="hidden sm:inline">Next</span><ChevronRight size={18}/></a>
+    </div>
+    <button aria-label="Display" class="tool" aria-expanded={options} onclick={() => options = !options}>
+      <SlidersHorizontal size={16} /><span class="hidden sm:inline">Display</span>
+    </button>
   </div>
+  {#if options}
+    <div class="settings paper">
+      <MarkControls />
+      <Switch checked={marked} onCheckedChange={(e) => {
+        marked = e.checked;
+        if (marked && pos < 0) go('#/read');
+      }}>
+        <Switch.Control><Switch.Thumb /></Switch.Control>
+        <Switch.Label class="text-sm">Only texts with mentions</Switch.Label>
+        <Switch.HiddenInput />
+      </Switch>
+    </div>
+  {/if}
+  {#if id}
+    {#key id}<Text {id} />{/key}
+  {:else}
+    <p class="paper p-6">No texts to show.
+      {#if marked}<button class="tool" onclick={() => marked = false}>Include texts without mentions</button>{/if}
+    </p>
+  {/if}
 
-  {#each shown as d (d.id)}
-    <TextCard {d} />
-  {/each}
-  <div bind:this={end} class="py-6 text-center text-sm opacity-60">
-    {#if !ids.length}No texts to show.{:else if shown.length >= ids.length}All {num(ids.length)} texts shown.{/if}
-  </div>
 </div>
+
+<style>
+  .filtered { background: var(--tint); color: var(--teal); }
+  .toolbar { position: sticky; top: 68px; z-index: 10; background: light-dark(#f7f6f0, #101820); display: flex; align-items: center; padding-block: 4px; }
+  .pager { margin-inline: auto; display: flex; align-items: center; gap: clamp(2px, 1vw, 14px); }
+  .pager a:not([href]), .pager button:disabled { opacity: .4; cursor: default; }
+  @media (max-width: 760px) { .toolbar { top: 87px; } }
+  @media (max-width: 700px) { .toolbar .tool { padding-inline: 6px; } }
+</style>

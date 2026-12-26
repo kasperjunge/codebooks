@@ -239,3 +239,20 @@ def test_app_files_stay_inside(tmp_path, monkeypatch):
 def test_view_needs_a_codebook(tmp_path, capsys):
     assert main(["view", str(tmp_path)]) == 1
     assert "There is no codebook.yaml" in capsys.readouterr().err
+
+
+def test_review_uses_status_rules(folder):
+    corpus = Corpus(folder)
+    corpus.refresh()
+    report = server.api(corpus, "review", {})
+    assert ("category", "other", "kind") in [e["key"] for e in report["unused"]]
+    assert report["recheck"] == []
+    (folder / "codebook.yaml").write_text(CODEBOOK.replace("A thing.", "An object."))
+    project.save(project.load(folder), "narrow the definition")
+    corpus.refresh()
+    assert server.review(corpus)["recheck"] == [
+        {"id": "t1", "changes": [str(c) for c in project.load(folder).to_recheck()["t1"]]}
+    ]
+    (folder / "annotations/t1.yaml").write_text("broken: [")
+    assert server.review(corpus)["problems"]
+    assert "unavailable" in server.review(Corpus(folder, check=False))

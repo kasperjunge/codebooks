@@ -11,7 +11,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from codebooks.codebook import Attribute, Codebook, Entry
+from codebooks.codebook import Attribute, Codebook, Entry, describe
+from codebooks.project import ProjectError, load
+from codebooks.status import unused_entries
 from codebooks.viewer.corpus import LOCATED, Corpus
 
 APP = Path(__file__).parent / "app"
@@ -215,7 +217,11 @@ def index(corpus: Corpus) -> dict[str, Any]:
                 "by": ann["by"],
                 "v": ann["version"],
                 "a": ann["answers"],
-                "m": [{"t": m["type"], "a": m["answers"]} for m in mentions],
+                "m": [
+                    {"id": m["id"], "t": m["type"], "a": m["answers"], "why": m["type_reason"]}
+                    for m in mentions
+                ],
+                "relations": ann["relations"] or [],
                 "looked": ann["mentions"] is not None,
                 "bad": sum(1 for m in mentions if m["state"] != LOCATED),
                 "pr": len(ann.get("problems") or []),
@@ -375,8 +381,30 @@ def _answer_strings(answers: dict) -> list[str]:
     return out
 
 
+def review(corpus: Corpus) -> dict[str, Any]:
+    """Only make claims about unused entries and rechecks when status can run."""
+    if not corpus.check:
+        return {"unavailable": "Restart without --no-check to check usage and rechecks."}
+    try:
+        project = load(corpus.folder)
+    except ProjectError as error:
+        return {"problems": [str(error)]}
+    problems = project.problems + project.annotation_problems
+    if problems:
+        return {"problems": problems}
+    return {
+        "unused": [{"key": key, "name": describe(key)} for key in unused_entries(project)],
+        "recheck": [
+            {"id": id, "changes": [str(c) for c in changes]}
+            for id, changes in (project.to_recheck() if project.latest else {}).items()
+        ],
+    }
+
+
 def api(corpus: Corpus, path: str, q: dict[str, str]) -> Any:
     """The answer to /api/PATH, or None if there is no such thing."""
+    if path == "review":
+        return review(corpus)
     if path == "meta":
         return meta(corpus)
     if path == "codebook":

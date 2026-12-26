@@ -3,7 +3,7 @@
   import { UNSURE } from '../lib/util.js';
   import { S, catHue, catName, hue, isCategorical } from '../lib/state.svelte.js';
 
-  let { attr, ans, reason = true } = $props();
+  let { attr, ans, reason = true, link = false } = $props();
 </script>
 
 {#if ans === undefined}
@@ -17,7 +17,7 @@
   <span class="badge preset-tonal-surface">none</span>
 {:else if isCategorical(attr)}
   {#each ans.v as v}
-    <span class="badge hue-chip" style={hue(catHue(attr, v))} title={S.M.cats[attr]?.[v]?.definition || ''}>{catName(attr, v)}</span>
+    <svelte:element this={link ? 'a' : 'span'} href={link ? '#/codebook?entry=' + encodeURIComponent(attr + ':' + v) : undefined} class="badge hue-chip" style={hue(catHue(attr, v))} title={S.M.cats[attr]?.[v]?.definition || ''}>{catName(attr, v)}</svelte:element>
     {' '}
   {/each}
 {:else}

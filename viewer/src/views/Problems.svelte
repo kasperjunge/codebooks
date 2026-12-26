@@ -1,10 +1,10 @@
 <script>
   // What `codebooks check` would report, and quotes that could not be found in their text.
   import { api, num, plural, textLink } from '../lib/util.js';
-  import { S, loadIndex } from '../lib/state.svelte.js';
+  import { S } from '../lib/state.svelte.js';
 
   let unlocated = $state([]);
-  loadIndex();
+
   api('unlocated').then((u) => (unlocated = u));
 
   const L = $derived(S.meta.located);
@@ -12,7 +12,7 @@
 </script>
 
 <div class="max-w-4xl mx-auto space-y-4">
-  <h1 class="h3">Problems</h1>
+
 
   <section class="card preset-filled-surface-50-950 border border-surface-200-800 p-4 space-y-3">
     <h2 class="h6">Quotes</h2>

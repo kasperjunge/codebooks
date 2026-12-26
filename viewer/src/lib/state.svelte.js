@@ -12,7 +12,7 @@ export const S = $state({
   error: '',
   // How marks look
   colourBy: load('colourBy', 'kind'),
-  above: load('above', 'type'),
+  above: load('above', ''),
   // Texts
   filters: load('filters', { sel: {}, q: '', scope: 'all' }),
   searchIds: null,
@@ -289,9 +289,10 @@ function flagsOf(r) {
   if (r.err || r.pr) out.push('problems');
   if (r.bad) out.push('unlocated');
   if (r.a) {
-    const all = [...Object.values(r.a), ...r.m.flatMap((m) => Object.values(m.a))];
-    if (all.some((a) => UNSURE in a) || r.m.some((m) => m.t === UNSURE)) out.push(UNSURE);
-    if (all.some((a) => a.nf) || r.m.some((m) => m.t === NF)) out.push(NF);
+    const relations = r.relations || [];
+    const all = [...Object.values(r.a), ...relations.flatMap(x => Object.values(x.answers)), ...r.m.flatMap((m) => Object.values(m.a))];
+    if (all.some((a) => UNSURE in a) || relations.some(x => x.type === UNSURE) || r.m.some((m) => m.t === UNSURE)) out.push(UNSURE);
+    if (all.some((a) => a.nf) || relations.some(x => x.type === NF) || r.m.some((m) => m.t === NF)) out.push(NF);
     if (!r.looked) out.push('not_looked');
     else if (!r.m.length) out.push('no_mentions');
   }
@@ -319,6 +320,13 @@ const groups = $derived.by(() => {
       section: 'mention',
       mvals: (m) => (!owner || typeLine(m.t).includes(owner) ? (m.a[a] === undefined && !owner ? [] : ansValues(m.a[a], a)) : []),
     });
+  }
+  if (S.book?.relation_types.length) {
+    row('rt', 'Relation type', r => uniq((r.relations || []).map(x => x.type)), 'relation');
+    for (const a of S.M.relation) {
+      row('ra:' + a, attrName(a), r => uniq((r.relations || [])
+        .filter(x => x.type === S.M.attrs[a].owner).flatMap(x => ansValues(x.answers[a], a))), 'relation');
+    }
   }
   row('by', 'Annotator', (r) => (r.by ? [r.by] : []), 'other');
   row('v', 'Codebook version', (r) => (r.v != null ? ['v' + r.v] : []), 'other');
@@ -397,6 +405,7 @@ export function toggleValue(key, v) {
 }
 
 export function clearFilters() {
+  searchSeq++;
   S.filters.sel = {};
   S.filters.q = '';
   S.searchIds = null;
@@ -405,6 +414,7 @@ export function clearFilters() {
 
 /** Go to the list with only these values chosen. */
 export function filterTo(key, values) {
+  searchSeq++;
   S.filters.sel = { [key]: values };
   S.filters.q = '';
   S.searchIds = null;
@@ -428,16 +438,6 @@ export async function runSearch(q) {
 export function setSort(v) {
   S.listSort = v;
   keep('listSort', v);
-}
-
-/** Answer counts for every left-open signal in the folder. */
-export function openCount() {
-  if (!S.idx) return 0;
-  const C = S.idx.counts;
-  let n = 0;
-  for (const g of [C.text_attributes, C.mention_attributes]) for (const s of Object.values(g)) n += s.nf + s.unsure;
-  for (const t of [NF, UNSURE]) n += C.mention_types[t]?.mentions || 0;
-  return n;
 }
 
 export function problemCount() {

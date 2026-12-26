@@ -8,7 +8,7 @@
 
   const counts = $derived(getFiltered().counts[g.key] || {});
   const sel = $derived(S.filters.sel[g.key] || []);
-  const attr = $derived(g.key.startsWith('ta:') || g.key.startsWith('ma:') ? g.key.slice(3) : null);
+  const attr = $derived(g.key.startsWith('ta:') || g.key.startsWith('ma:') || g.key.startsWith('ra:') ? g.key.slice(3) : null);
 
   const values = $derived.by(() => {
     const c = counts;

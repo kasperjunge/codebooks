@@ -1,36 +1,32 @@
 <script>
   import { Dialog, Portal } from '@skeletonlabs/skeleton-svelte';
-  import { S, start, getFiltered, openCount, problemCount } from './lib/state.svelte.js';
+  import { S, start } from './lib/state.svelte.js';
   import { route, go } from './lib/router.svelte.js';
   import { hideTip } from './lib/tip.svelte.js';
-  import { num } from './lib/util.js';
   import Tip from './components/Tip.svelte';
   import Read from './views/Read.svelte';
   import Codebook from './views/Codebook.svelte';
   import Texts from './views/Texts.svelte';
-  import Text from './views/Text.svelte';
   import Mentions from './views/Mentions.svelte';
-  import LeftOpen from './views/LeftOpen.svelte';
-  import Problems from './views/Problems.svelte';
+  import Review from './views/Review.svelte';
+
+  import { Keyboard } from '@lucide/svelte';
+  import tabby from '../../assets/tabby/reading.png';
 
   start();
+
 
   const tabs = [
     { view: 'read', label: 'Read', key: 'v' },
     { view: 'codebook', label: 'Codebook', key: 'c' },
-    { view: 'texts', label: 'Texts', key: 'l' },
-    { view: 'mentions', label: 'Mentions', key: 'm' },
-    { view: 'open', label: 'Left open', key: 'o' },
-    { view: 'problems', label: 'Problems', key: 'p' },
+    { view: 'review', label: 'Review', key: 'r' },
   ];
-
+  const section = $derived(({ text: 'read', texts: 'read', mentions: 'codebook', open: 'review', problems: 'review' })[route.view] || route.view);
   let help = $state(false);
-
-  const active = (view) => route.view === view || (route.view === 'text' && view === 'texts');
-  const badge = (view) => (view === 'open' ? openCount() : view === 'problems' ? problemCount() : 0);
 
   $effect(() => {
     route.view;
+    window.scrollTo(0, 0);
     hideTip();
   });
 
@@ -41,6 +37,7 @@
       if (e.key === 'Escape') el.blur();
       return;
     }
+    if (e.key === 'Escape') { hideTip(); }
     if (e.key === '?') return (help = !help);
     const tab = tabs.find((t) => t.key === e.key);
     if (tab) return go('#/' + tab.view);
@@ -50,43 +47,32 @@
       setTimeout(() => document.getElementById('search')?.focus(), 50);
       return;
     }
-    if (route.view === 'text') {
-      const list = getFiltered().texts;
-      const i = list.findIndex((r) => r.id === route.parts[1]);
-      const step = (d) => list[i + d] && go('#/text/' + encodeURIComponent(list[i + d].id));
-      if (e.key === 'ArrowRight' || e.key === 'j') step(1);
-      else if (e.key === 'ArrowLeft' || e.key === 'k') step(-1);
-      else if (e.key === 'b') go('#/texts');
-    }
+    const shortcuts = { l: 'texts', b: 'texts', m: 'mentions', o: 'open', p: 'problems' };
+    if (Object.hasOwn(shortcuts, e.key)) go('#/' + shortcuts[e.key]);
   }
 </script>
 
 <svelte:window onkeydown={keydown} />
 
 <div class="min-h-screen flex flex-col">
-  <header class="sticky top-0 z-40 border-b border-surface-200-800 bg-surface-50-950/90 backdrop-blur">
-    <div class="mx-auto max-w-[1400px] px-3 md:px-5 flex items-center gap-3 md:gap-6 h-14">
-      <a href="#/read" class="flex items-baseline gap-2 min-w-0 shrink">
-        <span class="font-bold tracking-tight">codebooks</span>
-        {#if S.meta}
-          <span class="truncate text-sm opacity-70" title={S.meta.folder}>{S.meta.name}</span>
-        {/if}
+  <header class="masthead">
+    <div class="mx-auto max-w-[1400px] px-4 md:px-6 flex items-center gap-4">
+      <a href="#/read" class="brand">
+        <img src={tabby} alt="" width="48" height="48" />codebooks
       </a>
-      <nav class="flex gap-1 overflow-x-auto no-scrollbar -mx-1 px-1 flex-1">
+      {#if S.meta}
+        <span class="folder truncate" title={S.meta.folder}>{S.meta.name}</span>
+      {/if}
+      <nav class="pages" aria-label="Main">
         {#each tabs as t}
-          <a
-            href="#/{t.view}"
-            title="{t.label} ({t.key})"
-            class="btn btn-sm whitespace-nowrap {active(t.view) ? 'preset-filled-primary-500' : 'hover:preset-tonal'}"
-          >
+          <a href="#/{t.view}" title="{t.label} ({t.key})" aria-current={section === t.view ? 'page' : undefined}>
             {t.label}
-            {#if badge(t.view)}
-              <span class="badge text-[10px] px-1.5 py-0 {t.view === 'problems' ? 'preset-filled-error-500' : 'preset-filled-warning-500'}">{num(badge(t.view))}</span>
-            {/if}
           </a>
         {/each}
+        <button class="tool" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onclick={() => { help = true; }}>
+          <Keyboard size={18} />
+        </button>
       </nav>
-      <button class="btn-icon btn-icon-sm hover:preset-tonal hidden md:inline-flex" title="Keys (?)" onclick={() => (help = true)}>?</button>
     </div>
   </header>
 
@@ -95,20 +81,16 @@
       <div class="card preset-tonal-error p-4">Could not read the folder: {S.error}</div>
     {:else if !S.idx}
       <div class="opacity-60 p-8 text-center">Reading the folder…</div>
-    {:else if route.view === 'read'}
+    {:else if route.view === 'read' || route.view === 'text'}
       <Read />
     {:else if route.view === 'codebook'}
       <Codebook />
     {:else if route.view === 'texts'}
       <Texts />
-    {:else if route.view === 'text'}
-      {#key route.parts[1]}<Text id={route.parts[1]} />{/key}
     {:else if route.view === 'mentions'}
       <Mentions />
-    {:else if route.view === 'open'}
-      <LeftOpen />
-    {:else if route.view === 'problems'}
-      <Problems />
+    {:else if section === 'review'}
+      <Review />
     {:else}
       <p>There is no such page.</p>
     {/if}
@@ -141,7 +123,33 @@
 </Dialog>
 
 <style>
-  .no-scrollbar {
-    scrollbar-width: none;
+  .masthead {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+  }
+  .masthead > div { height: 68px; }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font: 800 24px/1 "Arial Rounded MT Bold", system-ui, sans-serif;
+    letter-spacing: -.055em;
+  }
+  .brand img { border-radius: 50%; background: #fff4dc; }
+  .folder { border-left: 1px solid var(--rule); padding-left: 16px; font-size: 14px; color: var(--muted); }
+  .pages { margin-left: auto; display: flex; gap: 3px; align-items: center; }
+  .pages a { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 9px 13px; font-size: 14px; font-weight: 550; color: var(--muted); border-radius: 9px; }
+  .pages a:hover, .pages a[aria-current] { color: var(--teal); background: var(--tint); }
+  @media (max-width: 760px) {
+    .masthead > div { height: auto; gap: 4px 12px; flex-wrap: wrap; padding-block: 6px; }
+    .brand { font-size: 19px; }
+    .brand img { width: 34px; }
+    .folder { padding-left: 10px; flex: 1; }
+    .pages { width: 100%; }
+    .pages a { flex: 1; justify-content: center; padding: 8px; }
+    .pages .tool { display: none; }
   }
 </style>

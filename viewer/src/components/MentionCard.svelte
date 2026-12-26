@@ -19,9 +19,10 @@
   {#if m.type_reason}<div class="reason text-sm">{m.type_reason}</div>{/if}
   <div class="font-serif">“{m.quote}”</div>
   {#each ids.filter((a) => m.answers[a] !== undefined) as a}
-    <div class="text-sm"><span class="opacity-60">{attrName(a)}</span> <Answer attr={a} ans={m.answers[a]} /></div>
+    <div class="text-sm"><a class="anchor" href="#/codebook?attr={encodeURIComponent(a)}">{attrName(a)}</a> <Answer link attr={a} ans={m.answers[a]} /></div>
   {/each}
   {#if definition && S.M.types[m.type]?.definition}
     <div class="text-xs opacity-60 border-t border-surface-200-800 pt-1.5">{S.M.types[m.type].definition}</div>
+    <a class="text-link text-sm" href="#/codebook?type={encodeURIComponent(m.type)}">Explore in Codebook →</a>
   {/if}
 </div>

@@ -23,6 +23,7 @@
     ['flags', ''],
     ['text', 'Answers about the text'],
     ['mention', 'Mentions'],
+    ['relation', 'Relations'],
     ['other', 'Annotation files'],
   ];
 
@@ -30,7 +31,7 @@
     const out = [];
     for (const [k, vals] of Object.entries(S.filters.sel)) {
       const g = groups.find((x) => x.key === k);
-      const attr = k.startsWith('ta:') || k.startsWith('ma:') ? k.slice(3) : null;
+      const attr = k.startsWith('ta:') || k.startsWith('ma:') || k.startsWith('ra:') ? k.slice(3) : null;
       for (const v of vals) {
         const label = k === 'flags' ? flagLabel(v) : k === 'mt' ? typeName(v) : attr ? valueLabel(attr, v) : v;
         out.push({ k, v, text: `${g?.label || k}: ${label}` });
@@ -49,7 +50,11 @@
   const openMentions = (r) => (r.m || []).filter((m) => m.t === NF || m.t === UNSURE || Object.values(m.a).some(isOpen)).length;
 </script>
 
+<div class="flex items-center justify-between mb-4"><h1 class="h4">Texts</h1><a class="tool filled" href="#/read">Read these →</a></div>
 <div class="grid gap-5 md:grid-cols-[290px_minmax(0,1fr)]">
+  <button class="btn preset-tonal md:hidden" onclick={() => (sideOpen = !sideOpen)}>
+    {sideOpen ? 'Hide filters' : 'Filters'}{chips.length ? ` (${chips.length})` : ''}
+  </button>
   <aside class="{sideOpen ? 'block' : 'hidden'} md:block md:sticky md:top-20 md:self-start md:max-h-[calc(100vh-6rem)] md:overflow-y-auto pr-1">
     <div class="space-y-2 pb-2">
       <input
@@ -83,9 +88,6 @@
   <section class="space-y-3 min-w-0">
     <div class="flex flex-wrap items-center gap-2">
       <div class="text-sm"><b>{num(list.length)}</b> of {num(S.idx.texts.length)} texts</div>
-      <button class="btn btn-sm preset-tonal md:hidden" onclick={() => (sideOpen = !sideOpen)}>
-        {sideOpen ? 'Hide filters' : 'Filters'}{chips.length ? ` (${chips.length})` : ''}
-      </button>
       <div class="ml-auto flex items-center gap-2">
         <label class="text-sm flex items-center gap-2">
           <span class="opacity-70">Sort</span>
@@ -97,7 +99,7 @@
           </select>
         </label>
         {#if S.listSort === 'random'}<button class="btn btn-sm preset-tonal" onclick={() => S.seed++}>↻</button>{/if}
-        <a class="btn btn-sm preset-tonal" href="#/read">Read these</a>
+
       </div>
     </div>
 

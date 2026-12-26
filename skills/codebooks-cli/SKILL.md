@@ -48,6 +48,9 @@ Every command takes the codebook's folder as an argument. The default is the cur
 `view` is for the user, not for you: it runs until stopped and shows nothing you cannot
 read in the files. Start it only when the user wants to look, in the background, and give
 them the link. It only reads the folder, and reads the files again as they change.
+Read opens one text at a time. Codebook compares entries using passages from the texts.
+Review shows what was left open, unused entries, texts to recheck and problems. With
+`--no-check`, unused entries and texts to recheck are unavailable.
 
 ```
 FOLDER/

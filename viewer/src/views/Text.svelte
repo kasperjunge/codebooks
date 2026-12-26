@@ -2,14 +2,13 @@
   // One text: the passage with its mentions, the answers about the text, and a table of
   // every mention. Click a mark to pin its mention.
   import { untrack } from 'svelte';
-  import { NF, UNSURE, num, plural, textLink, uniq } from '../lib/util.js';
-  import { S, attrName, getFiltered, hue, hueOfMention, isOpen, loadIndex, typeName } from '../lib/state.svelte.js';
+  import { NF, UNSURE, plural, textLink, uniq } from '../lib/util.js';
+  import { S, attrName, hue, hueOfMention, isOpen, typeName } from '../lib/state.svelte.js';
   import { route, replace } from '../lib/router.svelte.js';
   import { getText, forgetTexts } from '../lib/texts.js';
-  import { showTip } from '../lib/tip.svelte.js';
+  import { hideTip, showTip } from '../lib/tip.svelte.js';
   import Answer from '../components/Answer.svelte';
   import Legend from '../components/Legend.svelte';
-  import MarkControls from '../components/MarkControls.svelte';
   import MentionCard from '../components/MentionCard.svelte';
   import Passage from '../components/Passage.svelte';
 
@@ -19,7 +18,7 @@
   let error = $state('');
   // Fresh from the files each time a text is opened.
   forgetTexts();
-  loadIndex();
+  window.scrollTo(0, 0);
   untrack(() => getText(id)).then((x) => (d = x), (e) => (error = e.message));
 
   const pinned = $derived(route.q.m ?? null);
@@ -30,12 +29,8 @@
   const unlocated = $derived(ms.filter((m) => m.state !== 'located'));
   const asked = $derived(ann ? uniq([...S.M.text, ...Object.keys(ann.answers)]) : []);
 
-  const list = $derived(getFiltered().texts);
-  const pos = $derived(list.findIndex((r) => r.id === id));
-  const prev = $derived(list[pos - 1]?.id);
-  const next = $derived(list[pos + 1]?.id);
-
   function pin(mid) {
+    hideTip();
     replace(textLink(id, pinned === mid ? null : mid));
   }
 
@@ -44,8 +39,9 @@
       // several mentions under one mark: step through them
       const ids = found.map((m) => m.id);
       const i = ids.indexOf(pinned);
+      if (el.getBoundingClientRect().bottom > innerHeight * .6) el.scrollIntoView({ block: 'center' });
       pin(i >= 0 && ids.length > 1 ? ids[(i + 1) % ids.length] : ids[0]);
-    } else if (matchMedia('(hover: hover)').matches) showTip(el, found);
+    } else if (!pinned && matchMedia('(hover: hover)').matches) showTip(el, found);
   }
 
   // A link to a mention opens the text at it.
@@ -60,34 +56,21 @@
   const openRow = (m) => m.type === NF || m.type === UNSURE || Object.values(m.answers).some(isOpen);
 </script>
 
-<div class="space-y-4">
-  <div class="flex flex-wrap items-center gap-2">
-    <a class="btn btn-sm preset-tonal" href="#/texts" title="b">← List</a>
-    <a class={['btn btn-sm preset-tonal', { 'pointer-events-none': !prev, 'opacity-40': !prev }]} href={prev ? textLink(prev) : null} title="← or k">‹</a>
-    <span class="text-sm opacity-70 tabular-nums">{pos >= 0 ? `${num(pos + 1)} / ${num(list.length)}` : 'not in the list'}</span>
-    <a class={['btn btn-sm preset-tonal', { 'pointer-events-none': !next, 'opacity-40': !next }]} href={next ? textLink(next) : null} title="→ or j">›</a>
-    <h1 class="h4 ml-2 break-all">{id}</h1>
-  </div>
-
+<article class="paper sheet space-y-3">
+  <header class="flex flex-wrap gap-x-2 gap-y-1 items-center">
+    <h1 class="text-link">{id}</h1>
+    <span class="muted text-xs">{plural(ms.length, 'mention')}</span>
+    {#if ann}<span class="ml-auto muted text-xs">{ann.by} · v{ann.version}
+      {#if ann.version < S.meta.latest} · latest v{S.meta.latest}{/if}
+    </span>{/if}
+  </header>
   {#if error}
-    <div class="card preset-tonal-error p-4">{error}</div>
+    <div class="preset-tonal-error p-4">{error}</div>
   {:else if !d}
-    <div class="opacity-60">Loading…</div>
+    <p>Loading…</p>
   {:else}
-    <div class="text-sm opacity-80">
-      {#if ann}
-        by <b>{ann.by}</b> · codebook version <b title={d.version?.reason || ''}>{ann.version ?? '?'}</b>
-        {#if ann.version != null && S.meta.latest != null && ann.version < S.meta.latest}
-          <span class="badge preset-filled-warning-500 ml-1">latest is {S.meta.latest}</span>
-        {/if}
-        {#if d.version}<span class="opacity-60"> · saved {d.version.saved_at}</span>{/if}
-      {:else if d.annotation?.error}
-        <span class="badge preset-filled-error-500">{d.path} {d.annotation.error}</span>
-      {:else}
-        <span class="badge preset-tonal-surface">not annotated yet</span>
-      {/if}
-    </div>
-
+    {#if d.annotation?.error}<p>{d.path} {d.annotation.error}</p>
+    {:else if !ann}<p class="muted text-sm">Not annotated yet</p>{/if}
     {#if ann?.problems?.length || unlocated.length}
       <div class="card preset-tonal-error p-3 text-sm space-y-1">
         {#if ann?.problems?.length}
@@ -103,20 +86,28 @@
       </div>
     {/if}
 
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div class="space-y-4 min-w-0">
-        <div class="card preset-filled-surface-50-950 border border-surface-200-800 p-4 md:p-6 space-y-3">
-          <div class="flex flex-wrap gap-x-5 gap-y-2"><MarkControls /></div>
-          {#if ms.length}<Legend mentions={ms} />{/if}
-          <Passage text={d.text} mentions={ms} {pinned} onpick={pick} />
-          {#if ann && ann.mentions == null}
-            <p class="text-sm opacity-60">Mentions were not looked at.</p>
-          {:else if ann && !ms.length}
-            <p class="text-sm opacity-60">No mentions.</p>
-          {/if}
-        </div>
-
-        {#if ms.length}
+    {#if ms.length}<Legend mentions={ms} />{/if}
+    <Passage text={d.text} mentions={ms} {pinned} onpick={pick} />
+    {#if ann && ann.mentions == null}<p class="muted text-sm">Mentions were not looked at.</p>{/if}
+    {#if pinnedMentions.length}
+      <aside class="paper inspector">
+        <button class="tool float-right" onclick={() => pin(pinned)} aria-label="Close mention">✕</button>
+        {#each pinnedMentions as m}<MentionCard {m} />{/each}
+      </aside>
+    {/if}
+    {#if asked.length}
+      <footer>
+        {#each asked as a}
+          <div>
+            <a class="muted text-xs hover:underline" href="#/codebook?attr={encodeURIComponent(a)}">{attrName(a)}</a>
+            <div><Answer link attr={a} ans={ann.answers[a]} /></div>
+          </div>
+        {/each}
+      </footer>
+    {/if}
+    {#if ms.length}
+      <details>
+        <summary class="tool">All mentions ({ms.length})</summary>
           <div class="table-wrap card border border-surface-200-800">
             <table class="table text-sm">
               <thead><tr><th>#</th><th>Type</th><th>Quote</th><th>Answers</th></tr></thead>
@@ -138,7 +129,7 @@
                     </td>
                     <td class="space-y-0.5">
                       {#each Object.entries(m.answers) as [a, ans]}
-                        <div><span class="opacity-60">{attrName(a)}</span> <Answer attr={a} {ans} /></div>
+                        <div><span class="opacity-60">{attrName(a)}</span> <Answer link attr={a} {ans} /></div>
                       {/each}
                     </td>
                   </tr>
@@ -146,7 +137,8 @@
               </tbody>
             </table>
           </div>
-        {/if}
+      </details>
+    {/if}
 
         {#if ann?.relations?.length}
           <div class="card preset-filled-surface-50-950 border border-surface-200-800 p-4 space-y-2">
@@ -154,37 +146,21 @@
             <ul class="text-sm space-y-1">
               {#each ann.relations as r}
                 <li>
-                  <b>{r.type}</b> {r.from} → {r.to}
-                  {#each Object.entries(r.answers) as [a, ans]}<span class="ml-2"><span class="opacity-60">{attrName(a)}</span> <Answer attr={a} {ans} /></span>{/each}
+                  <a class="text-link" href="#/codebook?entry={encodeURIComponent(r.type)}">{r.type}</a> {r.from} → {r.to}
+                  {#each Object.entries(r.answers) as [a, ans]}<span class="ml-2"><span class="opacity-60">{attrName(a)}</span> <Answer link attr={a} {ans} /></span>{/each}
                 </li>
               {/each}
             </ul>
           </div>
         {/if}
-      </div>
-
-      <aside class="space-y-4 lg:sticky lg:top-20 self-start">
-        <div class="card preset-filled-surface-100-900 p-4 space-y-3">
-          <h2 class="h6">About the text</h2>
-          {#if ann}
-            {#each asked as a}
-              <div class={['text-sm', { 'text-warning-700-300': isOpen(ann.answers[a]) }]}>
-                <div class="opacity-60 text-xs" title={S.M.attrs[a]?.definition || 'Not in codebook.yaml'}>{attrName(a)}</div>
-                <Answer attr={a} ans={ann.answers[a]} />
-              </div>
-            {:else}
-              <p class="text-sm opacity-60">The codebook asks nothing about whole texts.</p>
-            {/each}
-          {/if}
-        </div>
-        <div class="card preset-filled-surface-100-900 p-4">
-          {#if pinnedMentions.length}
-            <div class="space-y-3">{#each pinnedMentions as m (m.id)}<MentionCard {m} />{/each}</div>
-          {:else}
-            <p class="text-sm opacity-60">Click a mark or a row to pin its mention here.</p>
-          {/if}
-        </div>
-      </aside>
-    </div>
+    {#if d.version}<p class="muted text-xs">Version {d.version.number} · {d.version.reason}</p>{/if}
   {/if}
-</div>
+</article>
+
+<style>
+  .inspector {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    width: min(94vw, 44rem); max-height: 36dvh; overflow: auto; z-index: 20;
+    padding: 16px; border-top: 3px solid var(--teal); box-shadow: 0 6px 32px #0002;
+  }
+</style>
