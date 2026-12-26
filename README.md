@@ -2,6 +2,10 @@
 
 Discover the categories that fit your unstructured text.
 
+[![Python 3.11+](assets/badges/python.svg)](pyproject.toml)
+[![Agent skill](assets/badges/skill.svg)](skills/codebooks-cli/SKILL.md)
+[![MIT license](assets/badges/license.svg)](LICENSE)
+
 Most annotation tools assume you already know your categories. `codebooks` is for the part
 before that: reading excavation reports, court rulings, patient notes or interviews, and
 working out what to mark, which questions to ask, and how to decide the hard cases.
