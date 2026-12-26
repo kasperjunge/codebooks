@@ -108,7 +108,13 @@ codebooks check monuments     # find mistakes, and how to fix them
 codebooks save monuments --reason "First draft from five reports"
 codebooks status monuments    # what to annotate, recheck or reconsider
 codebooks guide monuments     # write a readable guide.md
+codebooks view monuments      # read the codebook and the annotations in a browser
 ```
+
+`view` serves a local page at http://127.0.0.1:8765/. **Read** shows whole texts with
+every mention marked, **Codebook** shows how often each entry is used, and **Texts**,
+**Mentions**, **Left open** and **Problems** filter down to what needs a look. It only
+reads the folder.
 
 The file formats, with a complete example, are in [the skill](skills/codebooks-cli/SKILL.md).
 The words we use are defined in [GLOSSARY.md](GLOSSARY.md).
@@ -142,6 +148,9 @@ uv sync
 uv run pytest
 uv run ruff check
 ```
+
+The page behind `codebooks view` is a Svelte app in [viewer/](viewer/README.md). It is built
+into `src/codebooks/viewer/app/`, which is committed so that installing needs no Node.
 
 See the [brand guide](BRAND.md) for Tabby, the project colors and the GitHub social preview.
 

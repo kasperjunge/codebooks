@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+@import '@skeletonlabs/skeleton';
+@import '@skeletonlabs/skeleton-svelte';
+@import '@skeletonlabs/skeleton/themes/cerberus';
+
+/* Marks in a text. A mark's colour is a hue in --h; --s is 0% for marks without one. */
+
+@layer components {
+  .passage {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: ui-serif, Georgia, serif;
+    font-size: 1.05rem;
+    line-height: 1.75;
+  }
+  .passage.labelled {
+    line-height: 2.15;
+  }
+
+  .hl {
+    --s: 85%;
+    background: hsl(var(--h) var(--s) 58% / 0.3);
+    border-radius: 2px;
+    cursor: pointer;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .hl:hover,
+  .hl.pinned {
+    background: hsl(var(--h) var(--s) 58% / 0.55);
+  }
+  .hl.pinned {
+    outline: 2px solid var(--fg);
+  }
+  .hl.start {
+    border-left: 2px solid var(--fg);
+    padding-left: 1px;
+  }
+  .hl.left-open {
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0 4px,
+      light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.15)) 4px 6px
+    );
+  }
+  .hl.answer-open {
+    text-decoration: underline wavy var(--color-warning-500);
+    text-underline-offset: 3px;
+  }
+  .hl.unlocated {
+    outline: 1px dashed var(--color-error-500);
+  }
+
+  /* Colour as text: readable on light and dark */
+  .hue-fg {
+    --s: 65%;
+    --fg: light-dark(hsl(var(--h) var(--s) 36%), hsl(var(--h) var(--s) 72%));
+    color: var(--fg);
+  }
+  .hl {
+    --fg: light-dark(hsl(var(--h) 65% 36%), hsl(var(--h) 65% 72%));
+  }
+  .hue-dot {
+    --s: 85%;
+    background: hsl(var(--h) var(--s) 58% / 0.45);
+    border: 1px solid light-dark(hsl(var(--h) var(--s) 36%), hsl(var(--h) var(--s) 72%));
+  }
+  .hue-chip {
+    --s: 85%;
+    background: hsl(var(--h) var(--s) 58% / 0.22);
+    color: light-dark(hsl(var(--h) 60% 30%), hsl(var(--h) 70% 78%));
+  }
+
+  ruby.above {
+    ruby-position: over;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  ruby.above rt {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    color: var(--fg);
+    padding-bottom: 1px;
+  }
+  .above-label {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.62rem;
+    font-weight: 600;
+    vertical-align: super;
+    line-height: 0;
+    margin-right: 2px;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+
+  .reason {
+    font-style: italic;
+    opacity: 0.8;
+  }
+}
