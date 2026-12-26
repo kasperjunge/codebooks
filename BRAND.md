@@ -27,9 +27,6 @@ the passage that makes you reconsider a category.
 
 - Use the transparent PNG at its original square proportions. Keep the ears,
   paws and tabs in view.
-- In the README, place Tabby at 44 × 44 pixels beside the lowercase name.
-  Keep the heading short enough for a phone. Use empty alt text here because
-  the adjacent name identifies the project.
 - For a standalone illustration, use “Tabby, an orange cat peering over a teal
   book with colored tabs.” Give Tabby a cream background on dark surfaces
   when the outline is hard to see.
@@ -63,6 +60,18 @@ the story.
 
 Use Arial Rounded MT Bold for the name and Trebuchet MS for supporting
 text in artwork. Keep GitHub’s own fonts in the README.
+
+## README banner
+
+![codebooks](assets/readme-banner.png)
+
+The 1800 × 432 banner borrows its shape from a library card. Reading Tabby
+looks toward the name, and the three tabs on the right match the tabs in the
+book. Use the original [Tabby artwork](assets/tabby.png) and set the name in
+233 px Arial Rounded MT Bold with −10 px letter spacing.
+
+Use the banner as the README heading with “codebooks” as its alt text. Keep
+the tagline below it as regular text so it can wrap on phones.
 
 ## GitHub social preview
 

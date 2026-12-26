@@ -1,4 +1,4 @@
-# <img src="assets/tabby.png" alt="" width="44" height="44" align="center"> codebooks
+# ![codebooks](assets/readme-banner.png)
 
 Discover the categories that fit your unstructured text.
 
