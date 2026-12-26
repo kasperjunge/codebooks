@@ -38,6 +38,11 @@ the passage that makes you reconsider a category.
 
 ![Tabby reading, inspecting a book with a magnifying glass, puzzling over a passage, sleeping on books and hugging a finished codebook](assets/tabby-character-sheet.png)
 
+Each pose is a 480 × 480 transparent PNG. The matching canvases let you swap
+poses without moving the surrounding text.
+
+[Reading](assets/tabby/reading.png) · [Detective](assets/tabby/detective.png) · [Confused](assets/tabby/confused.png) · [Sleeping](assets/tabby/sleeping.png) · [Proud](assets/tabby/proud.png)
+
 Use **reading** as the default. Choose **detective** for a close look at a quote,
 **confused** for a passage where nothing fits, **sleeping** for a quiet sign-off
 and **proud** for a finished guide.
