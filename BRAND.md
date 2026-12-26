@@ -1,0 +1,63 @@
+# The codebooks brand
+
+![Tabby, an orange cat peering over a teal book, beside the codebooks name and tagline](assets/social-preview.png)
+
+## Name and voice
+
+Write **codebooks** in lowercase. Use `codebooks` in backticks for the command.
+
+> Discover the categories that fit your unstructured text.
+
+Use that sentence below the README title and on the social preview. Where images
+aren't available, use 📚 as the short form of the artwork.
+
+For a longer introduction, explain what makes a category fit. For example,
+“Your agent tries the codebook on new texts. When a passage doesn’t fit, you
+can see the exact words that prompted a change.”
+
+Keep the tone curious and precise. Give the agent credit for reading and
+judgement. The CLI checks files, keeps versions and shows what needs attention.
+Use the [glossary](GLOSSARY.md) for the words that describe this work.
+
+## Tabby
+
+[Tabby](assets/tabby.png) is a curious librarian. The name comes from the
+orange stripes and the tabs sticking out of the book. Tabby is looking for
+the passage that makes you reconsider a category.
+
+- Use the transparent PNG at its original square proportions. Keep the ears,
+  paws and tabs in view.
+- In the README, place Tabby at 44 × 44 pixels beside the lowercase name.
+  Keep the heading short enough for a phone. Use empty alt text here because
+  the adjacent name identifies the project.
+- For a standalone illustration, use “Tabby, an orange cat peering over a teal
+  book with colored tabs.” Give Tabby a cream background on dark surfaces
+  when the outline is hard to see.
+
+## Color and type
+
+| Color | Hex | Use |
+| --- | --- | --- |
+| Ink | `#0B1023` | Project name and headings |
+| Cream | `#FFF4DC` | Background |
+| Deep teal | `#075F60` | Tagline on cream |
+| Book teal | `#009397` | Illustration and accents |
+| Ginger | `#FF801C` | Tabby and small accents |
+
+Use Arial Rounded MT Bold for the name and Trebuchet MS for supporting
+text in artwork. Keep GitHub’s own fonts in the README.
+
+## GitHub social preview
+
+The [upload-ready PNG](assets/social-preview.png) is 1280 × 640 pixels.
+To reproduce it, start with a cream canvas. Measurements are from the top left.
+
+- Set the name at 128 px in ink, with −6 px letter spacing, starting at x = 80.
+- Set the tagline at 46 px in deep teal, with −1 px letter spacing and 58 px
+  between lines. Align it with the name and break after “that”.
+- Center the text group vertically. Place Tabby at x = 730, y = 75 in a
+  490 × 490 pixel square.
+
+Check that both lines are legible at thumbnail size. When the artwork changes,
+upload the PNG under [repository settings](https://github.com/kasperjunge/codebooks/settings)
+in **Social preview**. Committing the file alone leaves the live preview unchanged.

@@ -1,4 +1,4 @@
-# 📚 codebooks
+# <img src="assets/tabby.png" alt="" width="44" height="44" align="center"> codebooks
 
 Discover the categories that fit your unstructured text.
 
@@ -142,6 +142,8 @@ uv sync
 uv run pytest
 uv run ruff check
 ```
+
+See the [brand guide](BRAND.md) for Tabby, the project colors and the GitHub social preview.
 
 ## License
 
