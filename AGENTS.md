@@ -3,6 +3,8 @@
 A CLI that an agent uses to develop a codebook from texts. Read README.md first, then
 `skills/codebooks-cli/SKILL.md`, which has the file formats.
 
+- Use the words in GLOSSARY.md, in code, docs and conversation. Avoid the words it lists
+  under _Avoid_. When a new term is needed, propose it for the glossary.
 - The CLI is plain code and never calls a model. Anything that needs judgement, such as
   asking the user for the purpose, is an instruction in the skill.
 - `src/codebooks/codebook.py` and `annotations.py` hold the concepts. `project.py` holds
