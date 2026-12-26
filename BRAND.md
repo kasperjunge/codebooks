@@ -34,6 +34,18 @@ the passage that makes you reconsider a category.
   book with colored tabs.” Give Tabby a cream background on dark surfaces
   when the outline is hard to see.
 
+### Character sheet
+
+![Tabby reading, inspecting a book with a magnifying glass, puzzling over a passage, sleeping on books and hugging a finished codebook](assets/tabby-character-sheet.png)
+
+Use **reading** as the default. Choose **detective** for a close look at a quote,
+**confused** for a passage where nothing fits, **sleeping** for a quiet sign-off
+and **proud** for a finished guide.
+
+For new poses, keep the three forehead stripes, cream inner ears and thick ink
+outlines. Change the gaze, tilt of the head and position of the paws to tell
+the story.
+
 ## Color and type
 
 | Color | Hex | Use |
