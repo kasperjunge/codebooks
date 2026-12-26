@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 
 from codebooks.annotations import AnnotationSet, NothingFits, Unsure, all_answers, used
-from codebooks.codebook import Codebook, describe
+from codebooks.codebook import Codebook, Key, describe
 from codebooks.project import Project
 
 LIMIT = 20
@@ -60,7 +60,7 @@ def status(project: Project, show_all: bool = False) -> str:
     section("Nobody has looked", not_looked)
     section("Nothing fits, so something may be missing from the codebook", nothing)
     section("Unsure, so a definition may be unclear", unsure)
-    section("Not used in any text", _unused(project))
+    section("Not used in any text", [describe(key) for key in unused_entries(project)])
     section("Without `not_when` or examples", _thin(project.draft))
 
     if latest:
@@ -115,7 +115,7 @@ def _in_use(codebook: Codebook):
             yield key, entry
 
 
-def _unused(project: Project) -> list[str]:
+def unused_entries(project: Project) -> list[Key]:
     """Entries that some annotator could have used, and nobody did."""
     available = {
         key
@@ -127,9 +127,7 @@ def _unused(project: Project) -> list[str]:
         for found in project.annotations.values()
         for key in used(found, project.codebook_of(found))
     )
-    return [
-        describe(key) for key, _ in _in_use(project.draft) if key in available and not counts[key]
-    ]
+    return [key for key, _ in _in_use(project.draft) if key in available and not counts[key]]
 
 
 def _thin(codebook: Codebook) -> list[str]:

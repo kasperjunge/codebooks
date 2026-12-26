@@ -58,6 +58,14 @@ def _parser() -> argparse.ArgumentParser:
     sub = command("save", _save, "Save codebook.yaml as a new version.")
     sub.add_argument("--reason", required=True, help="why the codebook changed")
     command("guide", _guide, "Write the latest version as a readable guide, in guide.md.")
+    sub = command("view", _view, "Open a local web page to read the codebook and the annotations.")
+    sub.add_argument("--port", type=int, default=8765, help="the port (default: 8765)")
+    sub.add_argument(
+        "--host", default="127.0.0.1", help="the address to listen on (default: 127.0.0.1)"
+    )
+    sub.add_argument(
+        "--no-check", action="store_true", help="skip checking each annotation file, for speed"
+    )
     return parser
 
 
@@ -108,6 +116,16 @@ def _guide(arguments) -> int:
     path = arguments.folder / "guide.md"
     path.write_text(guide(project.versions), encoding="utf-8", newline="\n")
     terminal.message(f"Wrote {path} from version {project.latest.number}.")
+    return 0
+
+
+def _view(arguments) -> int:
+    from codebooks.viewer.server import serve
+
+    if not (arguments.folder / "codebook.yaml").is_file():
+        raise ProjectError(f"There is no codebook.yaml in {arguments.folder}.")
+    terminal.message(f"Reading {arguments.folder.resolve()} ...", ">", flush=True)
+    serve(arguments.folder, arguments.host, arguments.port, check=not arguments.no_check)
     return 0
 
 

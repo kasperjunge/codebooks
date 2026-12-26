@@ -80,7 +80,7 @@ Use teal (ANSI 37 in the 256-color palette) for headings and ginger (208)
 for commands, options and section counts. Let the terminal choose the text
 and background colors.
 
-Use `+` for success and `!` for problems. Keep the
+Use `+` for success, `!` for problems and `>` for work in progress. Keep the
 meaning in the words so the message still makes sense in plain text.
 Redirected streams, `NO_COLOR` and `TERM=dumb` get the plain output.
 

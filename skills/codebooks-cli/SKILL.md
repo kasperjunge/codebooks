@@ -40,9 +40,17 @@ Every command takes the codebook's folder as an argument. The default is the cur
 | `codebooks status FOLDER` | Shows what needs attention. `--all` shows long lists in full |
 | `codebooks save FOLDER --reason "..."` | Saves `codebook.yaml` as a new version |
 | `codebooks guide FOLDER` | Writes the latest version as `guide.md`, for people to read |
+| `codebooks view FOLDER` | Serves a local web page where people read the codebook and the annotations. `--port`, `--host`, `--no-check` |
 
 `status`, `save` and `guide` stop if `check` finds mistakes in the codebook or the texts.
 `status` also stops at mistakes in the annotations.
+
+`view` is for the user, not for you: it runs until stopped and shows nothing you cannot
+read in the files. Start it only when the user wants to look, in the background, and give
+them the link. It only reads the folder, and reads the files again as they change.
+Read opens one text at a time. Codebook compares entries using passages from the texts.
+Review shows what was left open, unused entries, texts to recheck and problems. With
+`--no-check`, unused entries and texts to recheck are unavailable.
 
 ```
 FOLDER/
@@ -81,7 +89,8 @@ tested on new texts, and ask for more.
 
 The count is a signal, not proof. After version 1 it includes the texts you drafted from,
 so subtract those. Tell the user how many texts it rests on. Then run
-`guide`, and give the user a short summary with the choices they should review.
+`guide`, and give the user a short summary with the choices they should review. Offer
+`codebooks view` for reviewing the annotations themselves.
 
 ## Writing the codebook
 
