@@ -15,7 +15,7 @@ def test_init(tmp_path, capsys):
     folder = Folder(tmp_path / "new", capsys)
     assert folder.run("init", "--purpose", "Compare: 100% of them")[0] == 0
     assert folder.read("codebook.yaml")["purpose"] == "Compare: 100% of them"
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
     code, output = folder.run("init", "--purpose", "Again")
     assert code == 1 and "already exists" in output
 
@@ -28,9 +28,8 @@ def test_init_needs_a_purpose(tmp_path, capsys):
         main(["init", str(folder.path)])
 
 
-@pytest.mark.parametrize("command", ["check", "status", "guide"])
-def test_a_folder_without_a_codebook(tmp_path, capsys, command):
-    code, output = Folder(tmp_path, capsys).run(command)
+def test_a_folder_without_a_codebook(tmp_path, capsys):
+    code, output = Folder(tmp_path, capsys).run("status")
     assert code == 1 and "There is no codebook.yaml" in output
 
 
@@ -52,7 +51,7 @@ def test_status_shows_what_needs_attention(folder):
     folder.edit(NAME, lambda d: d["answers"].pop("report_kind"))
     folder.edit(NAME, lambda d: d["mentions"][0].pop("answers"))
     assert folder.section("Texts not annotated") == ["r13"]
-    assert folder.section("Nobody has looked") == [
+    assert folder.section("Not looked at") == [
         "r12: report_kind for the text",
         'r12: length_m for mention 1 "a long barrow at the northern field edge"',
     ]
@@ -66,7 +65,7 @@ def test_status_shows_what_needs_attention(folder):
 
 def test_status_shows_what_nobody_looked_for(folder):
     folder.edit(NAME, lambda d: [d.pop(k) for k in ("mentions", "relations")])
-    looked = folder.section("Nobody has looked")
+    looked = folder.section("Not looked at")
     assert [line.split(" (")[0] for line in looked] == ["r12: mentions", "r12: relations"]
 
 
@@ -79,7 +78,7 @@ def test_status_leaves_out_what_was_retired(folder):
     folder.edit(NAME, lambda d: d["answers"].pop("period"))
     folder.edit("codebook.yaml", lambda d: d["attributes"][1].update(retired={"reason": "x"}))
     folder.save()
-    assert folder.section("Nobody has looked") == []
+    assert folder.section("Not looked at") == []
     for title in ("Not used in any text", "Without"):
         assert not any("period" in line for line in folder.section(title))
 
@@ -94,7 +93,7 @@ def test_status_shows_shared_changes_once(folder):
 
     folder.edit("codebook.yaml", change)
     folder.save()
-    assert folder.section("Changes that all") == ["changed the purpose"]
+    assert folder.section("Changes affecting all") == ["changed the purpose"]
     assert folder.section("Texts to recheck") == [
         "r12 (annotated with version 1): changed mention type `long_barrow` (definition)",
         "r13 (annotated with version 1)",
@@ -120,13 +119,13 @@ def test_odd_characters(folder):
     folder.edit(NAME, lambda d: d.pop("by"))
     path = folder.path / NAME
     path.write_text(path.read_text(encoding="utf-8") + 'by: "\\ud83d\\ude00"\n', encoding="utf-8")
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
     # å as one character in the text and as two in the quote.
     folder.write("texts/a\u030a.txt", "Vi går hjem.")
     mention = {"id": 1, "type": "find", "quote": "ga\u030ar"}
     data = {"by": "me", "codebook_version": 1, "mentions": [mention]}
     folder.write("annotations/\u00e5.yaml", data)
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
 
 
 def test_a_text_name_that_ends_with_a_space(folder):
@@ -172,9 +171,7 @@ def test_the_stopping_signal_counts_new_texts(folder):
 
 def test_guide_describes_the_latest_saved_version(folder):
     folder.edit("codebook.yaml", lambda d: d.update(purpose="Not saved"))
-    code, _ = folder.run("guide")
     guide = (folder.path / "guide.md").read_text(encoding="utf-8")
-    assert code == 0
     assert "Compare prehistoric monuments" in guide and "Not saved" not in guide
     assert "### Burial mound (`burial_mound`)" in guide
     assert "A kind of **Burial mound**. It has the same questions." in guide
@@ -188,30 +185,56 @@ def test_guide_lists_what_is_retired(folder):
     # The skill's example of retiring an entry is used here, so that it is checked too.
     from codebooks.reading import load_yaml
 
-    retired = load_yaml(skill_blocks("yaml")[2])[0]
+    retired = load_yaml(skill_blocks("yaml", "revision")[0])[0]
     folder.edit("codebook.yaml", lambda d: d["mention_types"].__setitem__(1, retired))
     folder.save()
-    folder.run("guide")
     guide = (folder.path / "guide.md").read_text(encoding="utf-8")
     assert "### `long_barrow`" not in guide
     assert "- mention type `long_barrow`: The reports rarely say" in guide
     assert "Use `burial_mound` instead." in guide
 
 
-def test_guide_needs_a_saved_version(tmp_path, capsys):
-    folder = Folder(tmp_path / "new", capsys)
-    folder.run("init", "--purpose", "A purpose")
-    code, output = folder.run("guide")
-    assert code == 1 and "no saved version" in output
+def test_first_skill_example(tmp_path, capsys):
+    folder = Folder(tmp_path, capsys)
+    folder.run("init", "--purpose", "Compare fieldwork across reports.")
+    assert not (tmp_path / "guide.md").exists()
+    folder.write("codebook.yaml", skill_blocks("yaml")[0])
+    folder.save()
+    assert "report_kind" in (tmp_path / "guide.md").read_text()
+
+
+def test_status_collects_all_problems(folder):
+    folder.write("texts/wrong.md", "A survey.")
+    folder.write(NAME, "invalid: [")
+    code, output = folder.run("status")
+    assert code == 1 and "texts/wrong.md" in output and NAME in output
+
+
+def test_status_summarizes_entries(folder):
+    code, output = folder.run("status")
+    assert code == 0
+    assert "Left open" in output and "its eastern end" in output
+    assert "Not used in any text (3)" in output and "Without `not_when` or examples (10)" in output
+    assert "--all" in output and "survey" not in output and "no examples" not in output
+
+
+def test_guide_directory_does_not_leave_a_new_version(folder):
+    path = folder.path / "guide.md"
+    path.unlink()
+    path.mkdir()
+    folder.edit("codebook.yaml", lambda d: d.update(purpose="Another"))
+    code, output = folder.run("save", "--reason", "New purpose")
+    assert code == 1 and "guide.md" in output
+    assert not (folder.path / "versions/0002.yaml").exists()
 
 
 def test_the_installed_command(folder):
     result = subprocess.run(
-        [sys.executable, "-m", "codebooks", "check", str(folder.path)],
+        [sys.executable, "-m", "codebooks", "status", str(folder.path)],
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0 and result.stdout.startswith("No problems")
+    assert result.returncode == 0 and result.stdout.startswith("Purpose:")
 
 
 def test_the_whole_loop(tmp_path, capsys):
@@ -242,4 +265,34 @@ def test_the_whole_loop(tmp_path, capsys):
     folder.write("annotations/b.yaml", head + "2\nanswers: {topic: building}\n")
     assert folder.section("Texts to recheck") == []
     assert folder.section("Nothing fits") == []
-    assert folder.run("guide")[0] == 0
+    assert "Codebook version 2" in (folder.path / "guide.md").read_text()
+
+
+@pytest.mark.parametrize("command", ["check", "guide"])
+def test_removed_commands(command):
+    with pytest.raises(SystemExit) as result:
+        main([command])
+    assert result.value.code == 2
+
+
+def test_failed_save_preserves_the_guide(folder):
+    path = folder.path / "guide.md"
+    original = path.read_bytes()
+    folder.edit("codebook.yaml", lambda d: d.update(purpose="Another"))
+    assert folder.run("save", "--reason", " ")[0] == 1
+    assert path.read_bytes() == original
+
+
+def test_guide_replacement_failure_reports_saved_version(folder, monkeypatch):
+    path = folder.path / "guide.md"
+    original = path.read_bytes()
+    folder.edit("codebook.yaml", lambda d: d.update(purpose="Another"))
+
+    def fail_replace(self, target):
+        raise PermissionError("Access denied")
+
+    monkeypatch.setattr(type(path), "replace", fail_replace)
+    code, output = folder.run("save", "--reason", "New purpose")
+    assert code == 1 and "Version 2 was saved" in output and "guide.md" in output
+    assert (folder.path / "versions/0002.yaml").exists()
+    assert path.read_bytes() == original

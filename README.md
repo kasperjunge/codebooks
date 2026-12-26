@@ -45,16 +45,12 @@ A codebook is a blank form. An annotation file is that form filled in for one te
 The agent tests the codebook on new texts. Each passage that doesn’t fit
 is a chance to improve a definition or add a category.
 
-![Read a few texts and draft the codebook. Check and save, annotate new texts, then run status. If something doesn’t fit, revise the codebook and repeat from check and save. When varied new texts need no changes and all rechecks are done, write the guide.](assets/workflow.png)
+Read a few varied texts, draft the codebook and save a version. Annotate new texts,
+then run `status`. Revise, save and recheck as needed. Each save updates the guide.
 
-In the [excavation report example](skills/codebooks-cli/SKILL.md), `codebooks status`
-shows two decisions to revisit. No mention type fits “its eastern end”, and
-the pottery points to two possible periods.
-
-![Terminal excerpt from codebooks status monuments showing one text left to annotate, one Nothing fits and one Unsure.](assets/terminal.png)
-
-<details>
-<summary>Read the full terminal output as text</summary>
+In the [excavation report example](skills/codebooks-cli/references/annotations.md),
+`codebooks status` shows two decisions to revisit. No mention type fits “its eastern
+end”, and the pottery points to two possible periods.
 
 ```text
 $ codebooks status monuments
@@ -62,38 +58,25 @@ Purpose: Compare prehistoric monuments across excavation reports.
 Latest version: 1 (2026-12-26: First draft from one report)
 Texts: 2, annotated: 1
 
-Texts not annotated (1)
-  - r13
+To do
+  Texts not annotated (1)
+    - r13
 
-Nothing fits, so something may be missing from the codebook (1)
-  - r12: type of mention 3 "its eastern end"
+Left open
+  Nothing fits (1)
+    - r12: type of mention 3 "its eastern end"
+  Unsure (1)
+    - r12: period for the text: The pottery may be Neolithic, but one sherd looks like Bronze Age work
 
-Unsure, so a definition may be unclear (1)
-  - r12: period for the text: The pottery may be Neolithic, but one sherd looks like Bronze Age work
-
-Not used in any text (3)
-  - category `survey` of `report_kind`
-  - category `neolithic` of `period`
-  - category `bronze_age` of `period`
-
-Without `not_when` or examples (10)
-  - attribute `report_kind`: no not_when or examples
-  - category `excavation` of `report_kind`: no not_when or examples
-  - category `survey` of `report_kind`: no not_when or examples
-  - attribute `period`: no not_when or examples
-  - category `neolithic` of `period`: no not_when or examples
-  - category `bronze_age` of `period`: no not_when or examples
-  - mention type `burial_mound`: no examples
-  - attribute `length_m`: no not_when or examples
-  - mention type `find`: no examples
-  - relation type `found_in`: no not_when or examples
+Codebook (use --all for details)
+  Not used in any text (3)
+  Without `not_when` or examples (10)
 
 Stopping signal: 1 new text fully annotated since something was last added, retired or restored (version 1)
 ```
 
-</details>
-
-When the codebook changes, `status` also lists which earlier texts need rechecking, and
+Use `status --all` for full lists, including which entries are unused or lack
+`not_when` or examples. When the codebook changes, `status` also lists which earlier texts need rechecking, and
 why.
 
 ## Get started
@@ -121,12 +104,13 @@ questions.
 
 ```bash
 codebooks init monuments --purpose "Compare monuments across excavation reports."
-codebooks check monuments     # find mistakes, and how to fix them
 codebooks save monuments --reason "First draft from five reports"
-codebooks status monuments    # what to annotate, recheck or reconsider
-codebooks guide monuments     # write a readable guide.md
+codebooks status monuments    # check files and see what needs attention
 codebooks view monuments      # read the codebook and the annotations in a browser
 ```
+
+`save` writes a new version and replaces `guide.md`. Edit `codebook.yaml` to change the guide.
+Problems in annotation files appear in `status` and do not block a save.
 
 `view` serves a read-only page at http://127.0.0.1:8765/.
 
@@ -137,7 +121,8 @@ codebooks view monuments      # read the codebook and the annotations in a brows
 - **Review** collects what was left open, unused entries, texts to recheck and problems.
   It uses the same rules as `status` for unused entries and rechecks.
 
-The file formats, with a complete example, are in [the skill](skills/codebooks-cli/SKILL.md).
+See the complete [codebook](skills/codebooks-cli/references/codebook.md) and
+[annotation file](skills/codebooks-cli/references/annotations.md) in the skill.
 The words we use are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ## Rules it keeps
@@ -146,7 +131,7 @@ The words we use are defined in [GLOSSARY.md](GLOSSARY.md).
 - **Saved entries are retired, not deleted,** so old annotations keep their meaning.
 - **An annotation file names the codebook version it follows** and is checked against that
   version.
-- **Texts never change.** `check` reports a text that differs from the last saved version.
+- **Texts never change.** `status` reports a text that differs from the last saved version.
 
 ## Not covered (yet)
 

@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from codebooks.annotations import LOCATED
 from codebooks.codebook import Attribute, Codebook, Entry, describe
-from codebooks.project import ProjectError, load
 from codebooks.status import unused_entries
-from codebooks.viewer.corpus import LOCATED, Corpus
+from codebooks.viewer.corpus import Corpus
 
 APP = Path(__file__).parent / "app"
 
@@ -385,10 +385,7 @@ def review(corpus: Corpus) -> dict[str, Any]:
     """Only make claims about unused entries and rechecks when status can run."""
     if not corpus.check:
         return {"unavailable": "Restart without --no-check to check usage and rechecks."}
-    try:
-        project = load(corpus.folder)
-    except ProjectError as error:
-        return {"problems": [str(error)]}
+    project = corpus.project
     problems = project.problems + project.annotation_problems
     if problems:
         return {"problems": problems}

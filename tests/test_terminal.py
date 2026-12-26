@@ -47,7 +47,6 @@ def test_plain_output(folder, tty, monkeypatch, mode):
         monkeypatch.setenv("TERM", "dumb")
     body = help_text(folder.capsys)
     assert "( o.o )" not in body and "\033" not in body
-    assert folder.run("check") == (0, "No problems. Texts: 1, annotated: 1.\n")
     assert "\033" not in folder.run("status")[1]
 
 
@@ -64,18 +63,17 @@ def test_status(folder, tty, monkeypatch):
 
 
 def test_messages(folder, tty):
-    assert plain(folder.run("check")[1]).startswith("+ No problems.")
     folder.write("texts/wrong.md", "A survey.")
-    code, body = folder.run("check")
+    code, body = folder.run("status")
     assert code == 1 and plain(body).startswith("! 1 problem:")
     assert "texts/wrong.md" in body
 
 
 def test_stderr_is_independent(tmp_path, tty, monkeypatch, capsys):
     monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
-    assert main(["check", str(tmp_path)]) == 1
+    assert main(["status", str(tmp_path)]) == 1
     error = capsys.readouterr().err
     assert "38;5;208m!" in error
     monkeypatch.setattr(sys.stderr, "isatty", lambda: False)
-    assert main(["check", str(tmp_path)]) == 1
+    assert main(["status", str(tmp_path)]) == 1
     assert capsys.readouterr().err == plain(error)[2:]

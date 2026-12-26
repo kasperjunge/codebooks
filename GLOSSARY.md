@@ -226,7 +226,7 @@ One pass of the loop: **annotate** new **texts**, read what needs attention, rev
 _Avoid_: iteration, cycle, batch, epoch
 
 **Problem**:
-A mistake in the files that `check` finds. It says where it is and how to fix it.
+A mistake in the files that `status` finds. It says where it is and how to fix it.
 _Avoid_: error, mistake, warning, issue
 
 **Stopping signal**:
@@ -265,5 +265,5 @@ what to say here.
 | Adjudication, gold standard | Settling disagreements, and the trusted result | Not covered |
 | Saturation | New data adds little that is new | The idea behind the **stopping signal** |
 | Inductive, deductive coding | Categories built from the text, or decided beforehand | The loop is inductive. The **purpose** comes first |
-| Validation | Checking data against a schema | `check`, which reports **problems** |
+| Validation | Checking data against a schema | `status`, which reports **problems** |
 | Deprecate | Mark as no longer to be used | **Retire** |

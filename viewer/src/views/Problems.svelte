@@ -1,5 +1,5 @@
 <script>
-  // What `codebooks check` would report, and quotes that could not be found in their text.
+  // What `codebooks status` would report, and quotes that could not be found in their text.
   import { api, num, plural, textLink } from '../lib/util.js';
   import { S } from '../lib/state.svelte.js';
 
@@ -52,7 +52,7 @@
     <h2 class="h6">
       Annotation files
       <span class="text-xs font-normal opacity-60">
-        {S.meta.checked ? 'by the rules of codebooks check, file by file' : 'started with --no-check: only files that cannot be read'}
+        {S.meta.checked ? 'by the rules of codebooks status, file by file' : 'started with --no-check: only files that cannot be read'}
       </span>
     </h2>
     {#if files.length}

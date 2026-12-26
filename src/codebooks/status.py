@@ -21,17 +21,22 @@ def status(project: Project, show_all: bool = False) -> str:
         lines.append("Latest version: none. Run `codebooks save` before annotating")
     lines.append(f"Texts: {len(project.texts)}, annotated: {len(project.annotations)}")
 
-    def section(title: str, items: list[str]) -> None:
-        if not items:
+    def group(title: str, sections: list[tuple[str, list[str]]], *, summary=False) -> None:
+        if not any(items for _, items in sections):
             return
-        lines.extend(["", f"{title} ({len(items)})"])
-        shown = items if show_all else items[:LIMIT]
-        lines.extend(f"  - {item}" for item in shown)
-        if len(shown) < len(items):
-            lines.append(f"  ... and {len(items) - len(shown)} more. Use --all to see them")
+        lines.extend(["", title])
+        for heading, items in sections:
+            if not items:
+                continue
+            lines.append(f"  {heading} ({len(items)})")
+            if summary:
+                continue
+            shown = items if show_all else items[:LIMIT]
+            lines.extend(f"    - {item}" for item in shown)
+            if len(shown) < len(items):
+                lines.append(f"    ... and {len(items) - len(shown)} more. Use --all to see them")
 
-    changes = [str(c) for c in project.draft_changes()]
-    section("Unsaved changes in codebook.yaml", changes)
+    work = [("Unsaved changes in codebook.yaml", [str(c) for c in project.draft_changes()])]
     if latest:
         recheck = {id: [str(c) for c in found] for id, found in project.to_recheck().items()}
         shared = [
@@ -39,14 +44,16 @@ def status(project: Project, show_all: bool = False) -> str:
         ]
         if len(recheck) < 2:
             shared = []
-        section("Changes that all the texts to recheck were annotated before", shared)
+        work.append(("Changes affecting all texts to recheck", shared))
         items = []
         for id, found in recheck.items():
             own = "; ".join(c for c in found if c not in shared)
             version = project.annotations[id].version
             items.append(f"{id} (annotated with version {version})" + (f": {own}" if own else ""))
-        section("Texts to recheck, because the codebook changed", items)
-    section("Texts not annotated", [id for id in project.texts if id not in project.annotations])
+        work.append(("Texts to recheck", items))
+    work.append(
+        ("Texts not annotated", [id for id in project.texts if id not in project.annotations])
+    )
 
     not_looked, nothing, unsure = [], [], []
     for id, found in project.annotations.items():
@@ -57,11 +64,17 @@ def status(project: Project, show_all: bool = False) -> str:
                 unsure.append(f"{id}: {what}: {answer.reason}")
             else:
                 nothing.append(f"{id}: {what}")
-    section("Nobody has looked", not_looked)
-    section("Nothing fits, so something may be missing from the codebook", nothing)
-    section("Unsure, so a definition may be unclear", unsure)
-    section("Not used in any text", [describe(key) for key in unused_entries(project)])
-    section("Without `not_when` or examples", _thin(project.draft))
+    work.append(("Not looked at", not_looked))
+    group("To do", work)
+    group("Left open", [("Nothing fits", nothing), ("Unsure", unsure)])
+    group(
+        "Codebook" if show_all else "Codebook (use --all for details)",
+        [
+            ("Not used in any text", [describe(key) for key in unused_entries(project)]),
+            ("Without `not_when` or examples", _thin(project.draft)),
+        ],
+        summary=not show_all,
+    )
 
     if latest:
         lines += ["", _stopping_signal(project)]

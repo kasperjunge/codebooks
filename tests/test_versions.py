@@ -49,7 +49,7 @@ def test_mistakes_in_annotations_do_not_stop_a_save(folder):
     code, output = folder.run("save", "--reason", "Name")
     assert code == 0 and "mistakes in the annotations" in output
     assert folder.read("versions/0002.yaml")["annotated"] == ["r12"]
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
 
 
 def test_a_codebook_without_entries_is_not_saved(tmp_path, capsys):
@@ -149,13 +149,13 @@ def test_answers_can_change_from_categories_to_text(folder):
             category["retired"] = RETIRED
 
     folder.edit("codebook.yaml", change)
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
 
 
 def test_old_annotations_are_checked_against_their_own_version(folder):
     folder.edit("codebook.yaml", lambda d: d["mention_types"][1].update(retired=RETIRED))
     folder.save()
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
     folder.edit(NAME, lambda d: d.update(codebook_version=2))
     assert "`long_barrow` is retired. It has no replacement" in folder.problems()
 
@@ -274,11 +274,60 @@ def test_a_missing_version_stops_everything(folder):
     folder.edit("codebook.yaml", AFFECTS["purpose"])
     folder.save()
     (folder.path / "versions/0001.yaml").unlink()
-    code, output = folder.run("check")
+    code, output = folder.run("status")
     assert code == 1 and "Restore the missing version" in output
 
 
 def test_a_damaged_version_stops_everything(folder):
     folder.write("versions/0001.yaml", "version: 1\n")
-    code, output = folder.run("check")
+    code, output = folder.run("status")
     assert code == 1 and "A saved version was changed" in output
+
+
+def test_explicit_and_omitted_defaults_mean_the_same_thing(folder):
+    compact = folder.read("codebook.yaml")
+    assert folder.read("versions/0001.yaml")["codebook"] == compact
+
+    def expand(data):
+        data["attributes"][0].update(answer="categories", min=1, max=1)
+        data["attributes"][1].update(answer="categories", min=1)
+        data["mention_types"][0]["attributes"][0].update(max=1)
+        data["relation_types"][0].update(directed=True)
+
+    folder.edit("codebook.yaml", expand)
+    assert folder.section("Unsaved changes") == []
+    code, output = folder.run("save", "--reason", "Spell out defaults")
+    assert code == 1 and "Nothing to save" in output
+
+    # Save the explicit form with a real rewording, then shorten it again.
+    folder.edit("codebook.yaml", lambda d: d["attributes"][0].update(name="Fieldwork"))
+    folder.save("Give the question a name")
+    compact["attributes"][0]["name"] = "Fieldwork"
+    folder.write("codebook.yaml", compact)
+    assert folder.section("Unsaved changes") == []
+    assert folder.section(RECHECK) == []
+    assert not folder.problems()
+
+
+def test_explicit_limits_and_undirected_relations_override_defaults(folder):
+    def change(data):
+        data["relation_types"][0].update(directed=False)
+        data["attributes"][0].update(min=0)
+        data["relation_types"][0]["attributes"] = [
+            {"id": "notes", "definition": "Where the find lay.", "answer": "text"}
+        ]
+
+    folder.edit("codebook.yaml", change)
+    folder.save("Either order is fine and fieldwork may be absent")
+
+    def annotate(data):
+        data["codebook_version"] = 2
+        data["answers"]["report_kind"] = []
+        data["relations"][0].update({"from": 1, "to": 2, "answers": {"notes": "east"}})
+
+    folder.edit(NAME, annotate)
+    assert not folder.problems()
+    folder.edit(NAME, lambda d: d["relations"][0]["answers"].update(notes=[]))
+    assert "`notes` needs at least 1" in folder.problems()
+    folder.edit(NAME, lambda d: d["relations"][0]["answers"].update(notes=["east", "west"]))
+    assert "`notes` takes at most 1" in folder.problems()

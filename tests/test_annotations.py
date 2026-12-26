@@ -114,7 +114,7 @@ VALID = {
 @pytest.mark.parametrize("case", VALID)
 def test_valid(folder, case):
     folder.edit(NAME, VALID[case])
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
 
 
 def test_an_undirected_relation_can_be_swapped_but_not_repeated(folder):
@@ -122,7 +122,7 @@ def test_an_undirected_relation_can_be_swapped_but_not_repeated(folder):
     folder.save()
     swapped = {"type": "found_in", "from": 1, "to": 2}
     folder.edit(NAME, lambda d: d.update(codebook_version=2, relations=[swapped]))
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
     folder.edit(NAME, lambda d: d["relations"].append({"type": "found_in", "from": 2, "to": 1}))
     assert "is given twice" in folder.problems()
 
@@ -141,7 +141,7 @@ def test_a_text_answer_must_not_be_blank(folder):
     folder.edit("codebook.yaml", lambda d: d["attributes"].append(note))
     folder.save()
     folder.edit(NAME, lambda d: d.update(codebook_version=2, answers={"site": "Nørremark"}))
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
     folder.edit(NAME, lambda d: d["answers"].update(site=" "))
     assert "is not text" in folder.problems()
 
@@ -152,7 +152,7 @@ def test_dates_and_no_are_text(folder):
     folder.save()
     for value in ("no", "2020-01-01", "010"):
         folder.write(NAME, f"codebook_version: 2\nby: me\nanswers:\n  site: {value}\n")
-        assert folder.problems().startswith("No problems")
+        assert not folder.problems()
 
 
 def test_an_annotation_needs_its_text(folder):

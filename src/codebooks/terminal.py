@@ -66,19 +66,21 @@ def status_page(report: str) -> str:
         if line.startswith(("Purpose:", "Latest version:", "Texts:", "Stopping signal:")):
             key, _, value = line.partition(":")
             lines.append(paint(key + ":") + value)
-        elif line.startswith("  - "):
+        elif line.startswith("    - "):
             lines.append(
                 textwrap.fill(
                     line,
                     width,
-                    subsequent_indent="    ",
+                    subsequent_indent="      ",
                     break_long_words=False,
                     break_on_hyphens=False,
                 )
             )
-        elif re.fullmatch(r"\S.* \(\d+\)", line):
+        elif line.startswith("  ") and line.endswith(")"):
             title, _, count = line.rpartition(" (")
-            lines.append(paint(title) + " " + paint("(" + count, GINGER))
+            lines.append("  " + paint(title.strip()) + " " + paint("(" + count, GINGER))
+        elif line and not line.startswith(" "):
+            lines.append(paint(line))
         else:
             lines.append(line)
     return "\n".join(lines)

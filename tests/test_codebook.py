@@ -75,21 +75,30 @@ CASES = {
         lambda d: d["attributes"][0]["categories"][0].update(id="true"),
         "YAML does not read `true` as text",
     ),
-    "directed missing": (lambda d: d["relation_types"][0].pop("directed"), "`directed` is missing"),
+    "directed null": (
+        lambda d: d["relation_types"][0].update(directed=None),
+        "`directed` is missing",
+    ),
     "directed as text": (
         lambda d: d["relation_types"][0].update(directed="no"),
         "must be true or false",
     ),
     "unknown answer": (lambda d: d["attributes"][0].update(answer="date"), "must be categories"),
-    "min missing": (lambda d: d["attributes"][0].pop("min"), "`min` is missing"),
-    "max missing": (lambda d: d["attributes"][0].pop("max"), "`max` is missing"),
+    "min null": (lambda d: d["attributes"][0].update(min=None), "`min` is missing"),
+    "max null": (lambda d: d["attributes"][0].update(max=None), "`max` is missing"),
     "max zero": (lambda d: d["attributes"][0].update(min=0, max=0), "`max` must be 1 or higher"),
     "min over max": (lambda d: d["attributes"][0].update(min=2), "higher than `max`"),
     "min over categories": (
         lambda d: d["attributes"][1].update(min=3),
         "there are only 2 categories",
     ),
-    "no categories": (lambda d: d["attributes"][0].pop("categories"), "at least one category"),
+    "no categories": (lambda d: d["attributes"][0].update(categories=[]), "at least one category"),
+    "no answer kind": (lambda d: d["attributes"][0].pop("categories"), "`answer` is missing"),
+    "null answer": (lambda d: d["attributes"][0].update(answer=None), "`answer` is missing"),
+    "explicit categories without list": (
+        lambda d: d["attributes"].append({"id": "a", "definition": "A", "answer": "categories"}),
+        "at least one category",
+    ),
     "number with categories": (
         lambda d: d["attributes"][0].update(answer="number"),
         "has categories, but `answer` is number",
@@ -117,13 +126,13 @@ def test_mistake_is_reported(folder, case):
 
 
 def test_the_example_is_valid(folder):
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
 
 
 def test_all_mistakes_are_reported_at_once(folder):
     def change(data):
         data["mention_types"][0].pop("definition")
-        data["attributes"][0].pop("min")
+        data["attributes"][0].update(min=-1)
         data["mention_types"].pop(1)  # not reported while the file has other mistakes
 
     folder.edit("codebook.yaml", change)
@@ -149,9 +158,9 @@ def test_broken_yaml_is_one_problem_with_a_line_number(folder):
 def test_an_unsaved_entry_can_be_removed(folder):
     new = {"id": "house", "definition": "A building."}
     folder.edit("codebook.yaml", lambda d: d["mention_types"].append(new))
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
     folder.edit("codebook.yaml", lambda d: d["mention_types"].pop())
-    assert folder.problems().startswith("No problems")
+    assert not folder.problems()
 
 
 def test_a_removed_attribute_is_reported_without_its_categories(folder):

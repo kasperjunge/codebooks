@@ -19,7 +19,7 @@
     book = null;
     error = '';
     api('codebook' + (version ? '?version=' + encodeURIComponent(version) : '')).then(b => {
-      if (current) { book = b; if (!b) error = "Run codebooks check."; }
+      if (current) { book = b; if (!b) error = "Run codebooks status."; }
     }, e => { if (current) error = e.message; });
     return () => current = false;
   });

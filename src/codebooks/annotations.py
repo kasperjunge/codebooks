@@ -37,6 +37,19 @@ class Span:
     end: int
 
 
+LOCATED = "located"
+MISSING = "missing"
+AMBIGUOUS = "ambiguous"
+BAD_OCCURRENCE = "bad_occurrence"
+
+
+@dataclass(frozen=True)
+class Location:
+    state: str
+    span: Span | None
+    places: int
+
+
 @dataclass(frozen=True)
 class NothingFits:
     pass
@@ -59,8 +72,13 @@ class Mention:
     id: str
     type: str | Open
     quote: str
-    span: Span | None
+    occurrence: int | None
+    location: Location
     answers: Answers = field(default_factory=dict)
+
+    @property
+    def span(self) -> Span | None:
+        return self.location.span if self.location.state == LOCATED else None
 
 
 @dataclass(frozen=True)
@@ -81,7 +99,7 @@ class AnnotationSet:
     """
 
     text_id: str
-    version: int
+    version: int | None
     by: str
     mentions: tuple[Mention, ...] | None
     relations: tuple[Relation, ...] | None
@@ -98,6 +116,18 @@ def find_quote(text: str, quote: str) -> list[Span]:
     return [Span(m.start(1), m.end(1)) for m in re.finditer(f"(?=({pattern}))", text)]
 
 
+def locate(text: str, quote: str, occurrence: Any) -> Location:
+    """Keep the first match for display, but only accept an unambiguous quote."""
+    places = find_quote(text, quote)
+    if not places:
+        return Location(MISSING, None, 0)
+    if occurrence is None:
+        return Location(AMBIGUOUS if len(places) > 1 else LOCATED, places[0], len(places))
+    if type(occurrence) is not int or not 1 <= occurrence <= len(places):
+        return Location(BAD_OCCURRENCE, None, len(places))
+    return Location(LOCATED, places[occurrence - 1], len(places))
+
+
 # Reading annotations
 
 
@@ -105,46 +135,50 @@ def read_annotations(
     raw: Any,
     text_id: str,
     text: str,
-    codebooks: dict[int, Codebook],
+    codebooks: dict[int, Codebook] | None,
     where: str,
     problems: list[str],
 ) -> AnnotationSet | None:
-    """Build an AnnotationSet, checked against the codebook version it names."""
+    """Read the file. With no codebooks, keep unfinished work for display only."""
     top = Fields(raw, where, problems)
     by = top.text("by", required=True)
     version = top.whole_number("codebook_version")
-    if version is None:
+    if codebooks is not None and version is None:
         return None
-    if version not in codebooks:
+    if codebooks is not None and version not in codebooks:
         top.problem(
             f"codebook version {version} does not exist. "
             + (f"The latest is {max(codebooks)}" if codebooks else "Run `codebooks save` first")
         )
         return None
-    codebook = codebooks[version]
+    codebook = codebooks[version] if codebooks is not None else None
 
     mentions = None
     if top.get("mentions") is not None:
         mentions = tuple(_mention(f, text, codebook) for f in _each(top, "mentions"))
-        ids = [m.id for m in mentions if m.id]
-        for id in sorted({i for i in ids if ids.count(i) > 1}):
-            top.problem(f"mention id {id} is used more than once")
-        places = set()
-        for mention in mentions:
-            place = (mention.span, mention.type)
-            if mention.span and isinstance(mention.type, str) and place in places:
-                top.problem(
-                    f"mention {mention.id} marks the same words as another, as the same type"
-                )
-            places.add(place)
+        if codebook is not None:
+            _check_mentions(mentions, top)
     relations = None
     if top.get("relations") is not None:
         by_id = {m.id: m for m in mentions or ()}
         relations = tuple(_relation(f, by_id, codebook) for f in _each(top, "relations"))
-        _check_repeated(relations, codebook, top)
-    answers = _answers(top, codebook.attributes, "a question about the text")
+        if codebook is not None:
+            _check_repeated(relations, codebook, top)
+    answers = _answers(top, codebook.attributes if codebook else None, "a question about the text")
     top.done()
     return AnnotationSet(text_id, version, by, mentions, relations, answers)
+
+
+def _check_mentions(mentions: tuple[Mention, ...], top: Fields) -> None:
+    ids = [m.id for m in mentions if m.id]
+    for id in sorted({i for i in ids if ids.count(i) > 1}):
+        top.problem(f"mention id {id} is used more than once")
+    places = set()
+    for mention in mentions:
+        place = (mention.span, mention.type)
+        if mention.span and isinstance(mention.type, str) and place in places:
+            top.problem(f"mention {mention.id} marks the same words as another, as the same type")
+        places.add(place)
 
 
 def _each(fields: Fields, key: str) -> Iterator[Fields]:
@@ -172,19 +206,21 @@ def _open(value: Any, fields: Fields, what: str) -> Open | None:
         reason = value.get(UNSURE) if isinstance(value, dict) else None
         if isinstance(value, dict) and UNSURE in value and len(value) > 1:
             fields.problem(f"{what}: put the reason in quotes, because a comma ends it")
-        elif not isinstance(reason, str) or not reason.strip():
+        if not isinstance(reason, str) or not reason.strip():
             fields.problem(f'{what} must say why it is unsure: {{unsure: "the reason"}}')
             reason = ""
         return Unsure(reason.strip())
     return None
 
 
-def _type(fields: Fields, known: tuple, kind: str) -> str | Open:
+def _type(fields: Fields, known: tuple | None, kind: str) -> str | Open:
     value = fields.get("type", required=True)
     if value is None:
         return ""
     if (open_ := _open(value, fields, "`type`")) is not None:
         return open_
+    if known is None:
+        return str(value)
     by_id = {t.id: t for t in known}
     if not isinstance(value, str) or value not in by_id:
         active = [t.id for t in known if not t.retired]
@@ -201,37 +237,37 @@ def _replacement(entry) -> str:
     return "It has no replacement"
 
 
-def _mention(fields: Fields, text: str, codebook: Codebook) -> Mention:
+def _mention(fields: Fields, text: str, codebook: Codebook | None) -> Mention:
     fields.asked |= {"answers", "occurrence"}
     id = _id(fields, "id")
-    type_ = _type(fields, codebook.mention_types, "mention type")
+    type_ = _type(fields, codebook.mention_types if codebook else None, "mention type")
     quote = fields.text("quote", required=True)
-    span = None
-    places = find_quote(text, quote)
     occurrence = fields.whole_number("occurrence") if fields.has("occurrence") else None
-    if quote and not places:
+    location = locate(text, quote, fields.raw.get("occurrence"))
+    if quote and location.state == MISSING:
         fields.problem(f'the text does not contain "{quote}". Copy it exactly')
-    elif quote and occurrence is None and len(places) > 1:
+    elif location.state == AMBIGUOUS:
         fields.problem(
-            f'"{quote}" occurs {len(places)} times. Add `occurrence: 1` for the first, and so on, '
-            "or use a longer quote"
+            f'"{quote}" occurs {location.places} times. Add `occurrence: 1` for the first, '
+            "and so on, or use a longer quote"
         )
-    elif quote and occurrence is not None and not 1 <= occurrence <= len(places):
-        fields.problem(f"`occurrence` must be from 1 to {len(places)}")
-    elif quote:
-        span = places[(occurrence or 1) - 1]
+    elif location.state == BAD_OCCURRENCE and occurrence is not None:
+        fields.problem(f"`occurrence` must be from 1 to {location.places}")
 
-    known = codebook.mention_attributes(type_) if isinstance(type_, str) else []
-    # With an unknown type, nothing can be said about the answers.
-    answers = _answers(fields, known, _about(type_)) if type_ else {}
+    known = None
+    if codebook:
+        known = codebook.mention_attributes(type_) if isinstance(type_, str) else []
+    answers = _answers(fields, known, _about(type_)) if type_ or not codebook else {}
     fields.done()
-    return Mention(id, type_, quote, span, answers)
+    return Mention(id, type_, quote, occurrence, location, answers)
 
 
-def _relation(fields: Fields, mentions: dict[str, Mention], codebook: Codebook) -> Relation:
+def _relation(fields: Fields, mentions: dict[str, Mention], codebook: Codebook | None) -> Relation:
     fields.asked.add("answers")
-    type_ = _type(fields, codebook.relation_types, "relation type")
+    type_ = _type(fields, codebook.relation_types if codebook else None, "relation type")
     ends = [_id(fields, "from"), _id(fields, "to")]
+    if codebook is None:
+        return Relation(type_, ends[0], ends[1], _answers(fields, None, ""))
     known = True
     for end in ends:
         if end not in mentions:
@@ -297,6 +333,12 @@ def _answers(fields: Fields, attributes, about: str) -> Answers:
     if raw is None:
         return {}
     inner = Fields(raw, f"{fields.where} > answers", fields.problems)
+    if attributes is None:
+        return {
+            str(id): _answer(value, None, inner)
+            for id, value in inner.raw.items()
+            if value is not None
+        }
     known = {a.id: a for a in attributes}
     answers: Answers = {}
     for id, value in inner.raw.items():
@@ -313,11 +355,13 @@ def _answers(fields: Fields, attributes, about: str) -> Answers:
     return answers
 
 
-def _answer(value: Any, attribute: Attribute, fields: Fields) -> tuple[Value, ...] | Open:
-    id = attribute.id
+def _answer(value: Any, attribute: Attribute | None, fields: Fields) -> tuple[Value, ...] | Open:
+    id = attribute.id if attribute else ""
     if (open_ := _open(value, fields, f"`{id}`")) is not None:
         return open_
     values = value if isinstance(value, list) else [value]
+    if attribute is None:
+        return tuple(v if isinstance(v, (str, int, float)) else str(v) for v in values)
     good = []
     for one in values:
         if problem := _value_problem(one, attribute):

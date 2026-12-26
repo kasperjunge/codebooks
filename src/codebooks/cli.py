@@ -7,8 +7,7 @@ import sys
 from pathlib import Path
 
 from codebooks import terminal
-from codebooks.guide import guide
-from codebooks.project import Project, ProjectError, create, load, save
+from codebooks.project import ProjectError, create, load, save
 from codebooks.status import status
 
 
@@ -52,12 +51,10 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = command("init", _init, "Create a folder for a new codebook.")
     sub.add_argument("--purpose", required=True, help="what the codebook is for")
-    command("check", _check, "Find mistakes in the codebook, the texts and the annotations.")
-    sub = command("status", _status, "Show what needs attention.")
-    sub.add_argument("--all", action="store_true", help="show long lists in full")
-    sub = command("save", _save, "Save codebook.yaml as a new version.")
+    sub = command("status", _status, "Check the files and show what needs attention.")
+    sub.add_argument("--all", action="store_true", help="show entry details and full lists")
+    sub = command("save", _save, "Save a version and write guide.md.")
     sub.add_argument("--reason", required=True, help="why the codebook changed")
-    command("guide", _guide, "Write the latest version as a readable guide, in guide.md.")
     sub = command("view", _view, "Open a local web page to read the codebook and the annotations.")
     sub.add_argument("--port", type=int, default=8765, help="the port (default: 8765)")
     sub.add_argument(
@@ -76,46 +73,28 @@ def _init(arguments) -> int:
     return 0
 
 
-def _check(arguments) -> int:
+def _status(arguments) -> int:
     project = load(arguments.folder)
     if problems := project.problems + project.annotation_problems:
         _show_problems(problems)
         return 1
-    terminal.message(
-        f"No problems. Texts: {len(project.texts)}, annotated: {len(project.annotations)}."
-    )
-    return 0
-
-
-def _status(arguments) -> int:
-    project = _load_valid(arguments.folder)
-    if project.annotation_problems:
-        _show_problems(project.annotation_problems)
-        raise ProjectError("Fix the problems first.")
     print(terminal.status_page(status(project, arguments.all)))
     return 0
 
 
 def _save(arguments) -> int:
-    project = _load_valid(arguments.folder)
+    project = load(arguments.folder)
+    if project.problems:
+        _show_problems(project.problems)
+        return 1
     version = save(project, arguments.reason)
-    terminal.message(f"Saved version {version.number}:")
+    terminal.message(f"Saved version {version.number} and wrote guide.md:")
     for change in version.changes:
         print(f"  - {change}")
     if project.annotation_problems:
         terminal.message(
-            "There are mistakes in the annotations. Run `codebooks check` to see them.", "!"
+            "There are mistakes in the annotations. Run `codebooks status` to see them.", "!"
         )
-    return 0
-
-
-def _guide(arguments) -> int:
-    project = _load_valid(arguments.folder)
-    if not project.versions:
-        raise ProjectError("There is no saved version yet. Run `codebooks save` first.")
-    path = arguments.folder / "guide.md"
-    path.write_text(guide(project.versions), encoding="utf-8", newline="\n")
-    terminal.message(f"Wrote {path} from version {project.latest.number}.")
     return 0
 
 
@@ -127,15 +106,6 @@ def _view(arguments) -> int:
     terminal.message(f"Reading {arguments.folder.resolve()} ...", ">", flush=True)
     serve(arguments.folder, arguments.host, arguments.port, check=not arguments.no_check)
     return 0
-
-
-def _load_valid(folder: Path) -> Project:
-    """The project, if the codebook and the texts are in order. Annotations may not be."""
-    project = load(folder)
-    if project.problems:
-        _show_problems(project.problems)
-        raise ProjectError("Fix the problems first.")
-    return project
 
 
 def _show_problems(problems: list[str]) -> None:

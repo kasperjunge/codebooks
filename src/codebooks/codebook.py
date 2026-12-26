@@ -63,7 +63,7 @@ class Attribute(Entry):
     """A question. `min` and `max` say how many answers it takes; max None is unlimited."""
 
     answer: str = "categories"
-    min: int = 0
+    min: int = 1
     max: int | None = 1
     categories: tuple[Category, ...] = ()
 
@@ -225,6 +225,7 @@ def _mention_type(fields: Fields) -> MentionType:
 
 
 def _relation_type(fields: Fields) -> RelationType:
+    fields.defaults(directed=RelationType.directed)
     directed = fields.get("directed", required=True)
     if directed is not None and not isinstance(directed, bool):
         fields.problem("`directed` must be true or false")
@@ -244,6 +245,9 @@ def _relation_type(fields: Fields) -> RelationType:
 
 def _attribute(fields: Fields) -> Attribute:
     entry = _entry(fields)
+    fields.defaults(min=Attribute.min, max=Attribute.max)
+    if fields.has("categories"):
+        fields.defaults(answer="categories")
     answer = fields.text("answer", required=True)
     if answer and answer not in ANSWER_KINDS:
         fields.problem("`answer` must be categories, number or text")

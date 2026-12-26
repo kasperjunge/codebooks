@@ -106,6 +106,10 @@ class Fields:
         if not self.broken:
             self.problems.append(f"{self.where}: {message}")
 
+    def defaults(self, **values: Any) -> None:
+        """Fill only absent keys. Keep explicit nulls and the original YAML intact."""
+        self.raw = values | self.raw
+
     def has(self, key: str) -> bool:
         return key in self.raw
 

@@ -74,7 +74,7 @@
     {#if ann?.problems?.length || unlocated.length}
       <div class="card preset-tonal-error p-3 text-sm space-y-1">
         {#if ann?.problems?.length}
-          <div class="font-semibold">{plural(ann.problems.length, 'problem')} <code class="code">codebooks check</code> would report</div>
+          <div class="font-semibold">{plural(ann.problems.length, 'problem')} <code class="code">codebooks status</code> would report</div>
           <ul class="list-disc pl-5">{#each ann.problems as p}<li>{p}</li>{/each}</ul>
         {/if}
         {#if unlocated.length}

@@ -8,12 +8,14 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import yaml
 
 from codebooks.annotations import AnnotationSet, find_quote, needs_rereading, read_annotations
 from codebooks.codebook import Change, Codebook, compare, describe, read_codebook
+from codebooks.guide import guide
 from codebooks.reading import Fields, dump_yaml, load_yaml, suggest
 
 
@@ -46,7 +48,14 @@ class Project:
     texts: dict[str, str] = field(default_factory=dict)
     annotations: dict[str, AnnotationSet] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
-    annotation_problems: list[str] = field(default_factory=list)
+    annotation_folder_problems: list[str] = field(default_factory=list)
+    file_problems: dict[str, list[str]] = field(default_factory=dict)
+
+    @property
+    def annotation_problems(self) -> list[str]:
+        return self.annotation_folder_problems + [
+            problem for problems in self.file_problems.values() for problem in problems
+        ]
 
     @property
     def latest(self) -> Version | None:
@@ -85,22 +94,41 @@ def create(folder: Path, purpose: str) -> None:
     _write(folder / "codebook.yaml", dump_yaml(empty))
 
 
-def load(folder: Path) -> Project:
+class Reader:
+    """Read each file with its own problems. The viewer can reuse unchanged results."""
+
+    def read(self, path: Path, parse, *args):
+        problems: list[str] = []
+        result = parse(path, *args, problems)
+        return result, problems
+
+
+def _draft(path, problems):
+    raw = _read_yaml(path, "codebook.yaml", problems)
+    draft = Codebook("") if problems else read_codebook(raw, "codebook.yaml", problems)
+    return draft, raw
+
+
+def load(
+    folder: Path,
+    *,
+    reader: Reader | None = None,
+    check: bool = True,
+    allow_missing_draft: bool = False,
+) -> Project:
     path = folder / "codebook.yaml"
-    if not path.is_file():
+    if not path.is_file() and not allow_missing_draft:
         raise ProjectError(
             f"There is no codebook.yaml in {folder.resolve()}. "
             "Give the right folder, or run `codebooks init`."
         )
-    draft_problems: list[str] = []
-    raw = _read_yaml(path, "codebook.yaml", draft_problems)
-    # A file that cannot be read at all has one problem, not a list of missing keys.
-    draft = Codebook("") if draft_problems else read_codebook(raw, "codebook.yaml", draft_problems)
-    project = Project(folder, draft, raw, problems=list(draft_problems))
-    _load_versions(project)
-    _load_texts(project)
-    _load_annotations(project)
-    _check_draft(project, readable=not draft_problems)
+    reader = reader or Reader()
+    (draft, raw), problems = reader.read(path, _draft)
+    project = Project(folder, draft, raw, problems=list(problems))
+    _load_versions(project, reader)
+    _load_texts(project, reader)
+    _load_annotations(project, reader, check)
+    _check_draft(project, readable=not problems)
     return project
 
 
@@ -126,8 +154,21 @@ def save(project: Project, reason: str) -> Version:
     }
     path = project.folder / "versions" / f"{number:04}.yaml"
     path.parent.mkdir(exist_ok=True)
-    _write(path, dump_yaml(raw))
     version = _version(raw, number, path.name, [])
+    target = project.folder / "guide.md"
+    if target.is_dir():
+        raise ProjectError(f"{target} is a directory. Move it before saving.")
+    # Prepare the guide before saving, and never leave a partially written guide.
+    with TemporaryDirectory(dir=project.folder) as temp:
+        staged = Path(temp) / "guide.md"
+        _write(staged, guide([*project.versions, version]))
+        _write(path, dump_yaml(raw))
+        try:
+            staged.replace(target)
+        except OSError as error:
+            raise ProjectError(
+                f"Version {number} was saved, but {target} could not be updated: {error}"
+            ) from error
     project.versions.append(version)
     return version
 
@@ -191,22 +232,30 @@ def _files(folder: Path, suffix: str, problems: list[str]) -> list[Path]:
     return found
 
 
-def _load_versions(project: Project) -> None:
+def _read_version(path, number, problems):
+    where = f"versions/{path.name}"
+    raw = _read_yaml(path, where, problems)
+    return None if problems else _version(raw, number, where, problems)
+
+
+def _load_versions(project: Project, reader: Reader) -> None:
+    expected = 1
     for path in _files(project.folder / "versions", ".yaml", project.problems):
-        where = f"versions/{path.name}"
-        expected = len(project.versions) + 1
-        if not re.fullmatch(r"\d{4,}", path.stem) or int(path.stem) != expected:
-            raise ProjectError(
-                f"{where}: expected version {expected:04}.yaml here. Restore the missing version."
+        number = int(path.stem) if re.fullmatch(r"\d{4,}", path.stem) else None
+        if number != expected:
+            project.problems.append(
+                f"versions/{path.name}: expected version {expected:04}.yaml here. "
+                "Restore the missing version."
             )
-        problems: list[str] = []
-        raw = _read_yaml(path, where, problems)
-        version = None if problems else _version(raw, expected, where, problems)
-        if problems or version is None:
-            raise ProjectError(
-                "A saved version was changed and can't be read. Restore it.\n" + "\n".join(problems)
-            )
-        project.versions.append(version)
+            if number is None or number < expected:
+                continue
+        expected = number + 1
+        version, problems = reader.read(path, _read_version, number)
+        if problems:
+            project.problems.append("A saved version was changed and can't be read. Restore it.")
+            project.problems.extend(problems)
+        else:
+            project.versions.append(version)
 
 
 def _version(raw: Any, number: int, where: str, problems: list[str]) -> Version:
@@ -227,52 +276,74 @@ def _version(raw: Any, number: int, where: str, problems: list[str]) -> Version:
     )
 
 
-def _load_texts(project: Project) -> None:
+def _text(path: Path, problems: list[str]) -> tuple[str | None, str | None]:
+    text = _read_text(path, f"texts/{path.name}", problems)
+    return text, _fingerprint(text) if text is not None else None
+
+
+def _load_texts(project: Project, reader: Reader) -> None:
     files = _files(project.folder / "texts", ".txt", project.problems)
+    fingerprints = {}
     for path in files:
-        text = _read_text(path, f"texts/{path.name}", project.problems)
+        (text, fingerprint), problems = reader.read(path, _text)
+        project.problems.extend(problems)
         if path.stem != path.stem.strip():
             project.problems.append(
                 f"texts/{path.name}: the name has a space at the end. Rename it"
             )
         elif text is not None:
             project.texts[_normal(path.stem)] = text
+            fingerprints[_normal(path.stem)] = fingerprint
     names = {_normal(path.stem) for path in files}
     for id, fingerprint in (project.latest.texts if project.latest else {}).items():
         if id not in project.texts:
             if id not in names:
                 project.problems.append(f"texts/{id}.txt: is gone. Texts must stay, so restore it")
-        elif _fingerprint(project.texts[id]) != fingerprint:
+        elif fingerprints[id] != fingerprint:
             project.problems.append(
                 f"texts/{id}.txt: has changed since version {project.latest.number}. "
                 "Restore it, and add the new text under another name"
             )
 
 
-def _load_annotations(project: Project) -> None:
-    codebooks = {v.number: v.codebook for v in project.versions}
-    for path in _files(project.folder / "annotations", ".yaml", project.annotation_problems):
+def _load_annotations(project: Project, reader: Reader, check: bool) -> None:
+    books = {v.number: v.codebook for v in project.versions} if check else None
+    for path in _files(project.folder / "annotations", ".yaml", project.annotation_folder_problems):
         where, id = f"annotations/{path.name}", _normal(path.stem)
         if id not in project.texts:
-            project.annotation_problems.append(f"{where}: there is no texts/{id}.txt")
+            project.annotation_folder_problems.append(f"{where}: there is no texts/{id}.txt")
             continue
-        found: list[str] = []
-        raw = _read_yaml(path, where, found)
+        annotations, found = reader.read(path, _annotation, id, project.texts[id], books)
+        if annotations:
+            project.annotations[id] = annotations
+        if found:
+            project.file_problems[id] = found
+
+
+def _annotation(path, id, text, books, found):
+    where = f"annotations/{path.name}"
+    raw = _read_yaml(path, where, found)
+    if found:
+        return None
+    if not isinstance(raw, dict):
+        found.append(f"{where}: must be a mapping with `key: value` lines")
+        return None
+    if books is not None:
+        annotations = read_annotations(raw, id, text, books, where, found)
         if not found:
-            annotations = read_annotations(raw, id, project.texts[id], codebooks, where, found)
-            if annotations:
-                project.annotations[id] = annotations
-                if found and annotations.version < project.latest.number:
-                    _suggest_version(project, raw, id, codebooks, where, found)
-        project.annotation_problems += found
+            return annotations
+        if annotations and annotations.version < max(books):
+            _suggest_version(text, raw, id, books, where, found)
+    # Keep unfinished answers visible without treating them as checked.
+    return read_annotations(raw, id, text, None, where, [])
 
 
-def _suggest_version(project: Project, raw, id: str, codebooks, where: str, found: list) -> None:
+def _suggest_version(text: str, raw, id: str, codebooks, where: str, found: list) -> None:
     """Say so if the file seems to follow the latest version, but names an older one."""
-    latest = project.latest.number
+    latest = max(codebooks)
     trial: list[str] = []
     renumbered = {**raw, "codebook_version": latest}
-    read_annotations(renumbered, id, project.texts[id], codebooks, where, trial)
+    read_annotations(renumbered, id, text, codebooks, where, trial)
     if set(found) - set(trial):
         old = raw["codebook_version"]
         found.insert(

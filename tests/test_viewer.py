@@ -9,17 +9,18 @@ from pathlib import Path
 import pytest
 
 from codebooks import project
-from codebooks.cli import main
-from codebooks.viewer import server
-from codebooks.viewer.corpus import (
+from codebooks.annotations import (
     AMBIGUOUS,
     BAD_OCCURRENCE,
     LOCATED,
     MISSING,
-    Corpus,
-    answer,
+    NothingFits,
+    Unsure,
     locate,
 )
+from codebooks.cli import main
+from codebooks.viewer import server
+from codebooks.viewer.corpus import Corpus, answers
 from codebooks.viewer.server import counts, index, kwic, mentions, search
 
 TEXT = "The barrow was long.\nThe long\nbarrow lay east, by the barrows."
@@ -102,15 +103,21 @@ answers:
     ],
 )
 def test_locate(quote, occurrence, expected):
-    assert locate(TEXT, quote, occurrence)[:3] == expected
+    location = locate(TEXT, quote, occurrence)
+    span = location.span
+    assert (location.state, span.start if span else None, span.end if span else None) == expected
 
 
 def test_answer_shapes():
-    assert answer("nothing_fits") == {"nf": True}
-    assert answer({"unsure": " why "}) == {"unsure": "why"}
-    assert answer(["a", "b"]) == {"v": ["a", "b"]}
-    assert answer([]) == {"v": []}
-    assert answer(42) == {"v": [42]}
+    assert answers(
+        {"a": NothingFits(), "b": Unsure("why"), "c": ("a", "b"), "d": (), "e": (42,)}
+    ) == {
+        "a": {"nf": True},
+        "b": {"unsure": "why"},
+        "c": {"v": ["a", "b"]},
+        "d": {"v": []},
+        "e": {"v": [42]},
+    }
 
 
 @pytest.fixture
@@ -254,5 +261,87 @@ def test_review_uses_status_rules(folder):
         {"id": "t1", "changes": [str(c) for c in project.load(folder).to_recheck()["t1"]]}
     ]
     (folder / "annotations/t1.yaml").write_text("broken: [")
+    corpus.refresh()
     assert server.review(corpus)["problems"]
     assert "unavailable" in server.review(Corpus(folder, check=False))
+
+
+def test_refresh_and_review_reuse_unchanged_files(folder, monkeypatch):
+    corpus = Corpus(folder)
+    corpus.refresh()
+    first = corpus.annotations["t1"]
+    reads = []
+    original = project._read_text
+
+    def track(path, where, problems):
+        reads.append(where)
+        return original(path, where, problems)
+
+    monkeypatch.setattr(project, "_read_text", track)
+    corpus.refresh()
+    assert server.review(corpus)["unused"]
+    assert not reads
+    (folder / "texts/t2.txt").write_text("New words.")
+    corpus.refresh()
+    assert reads == ["texts/t2.txt"]
+    assert corpus.annotations["t1"] is first
+    assert "has changed" in server.review(corpus)["problems"][0]
+    (folder / "texts/t1.txt").write_text("No matching words.")
+    corpus.refresh()
+    assert corpus.annotations["t1"]["mentions"][0]["state"] == MISSING
+    assert corpus.annotations["t1"]["problems"]
+
+
+def test_unfinished_files_remain_readable(folder):
+    path = folder / "annotations/t1.yaml"
+    path.write_text(ANNOTATION.replace("occurrence: 2", "").replace("long_mound", "unknown"))
+    corpus = Corpus(folder)
+    corpus.refresh()
+    first = corpus.annotations["t1"]["mentions"][0]
+    assert first["state"] == AMBIGUOUS and first["start"] == 4 and first["places"] == 3
+    assert first["answers"]["kind"] == {"v": ["unknown"]}
+    assert corpus.project.annotations["t1"].mentions[0].span is None
+    assert server.review(corpus)["problems"] == project.load(folder).annotation_problems
+    path.unlink()
+    corpus.refresh()
+    assert "t1" not in corpus.annotations
+    assert "problems" not in server.review(corpus)
+
+
+def test_refresh_after_version_damage_and_repair(folder):
+    path = folder / "versions/0001.yaml"
+    saved = path.read_bytes()
+    corpus = Corpus(folder)
+    corpus.refresh()
+    path.write_text("broken: [")
+    corpus.refresh()
+    assert corpus.latest is None
+    assert corpus.annotations["t1"]["by"] == "tester"
+    assert corpus.annotations["t1"]["problems"]
+    assert "Restore it" in server.review(corpus)["problems"][0]
+    path.write_bytes(saved)
+    corpus.refresh()
+    assert corpus.latest == 1 and not corpus.annotations["t1"]["problems"]
+    assert "problems" not in server.review(corpus)
+
+
+def test_view_without_check_keeps_unfinished_relations(folder):
+    (folder / "codebook.yaml").unlink()
+    (folder / "annotations/t1.yaml").write_text(
+        ANNOTATION + "relations: [{from: 1, to: 2, type: {unsure: ' why '}, answers: {x: []}}]"
+    )
+    corpus = Corpus(folder, check=False)
+    corpus.refresh()
+    assert corpus.draft is None and corpus.problems
+    data = corpus.annotations["t1"]
+    assert "problems" not in data
+    assert data["relations"] == [
+        {
+            "from": "1",
+            "to": "2",
+            "type": "unsure",
+            "type_reason": "why",
+            "answers": {"x": {"v": []}},
+        }
+    ]
+    assert "unavailable" in server.review(corpus)
