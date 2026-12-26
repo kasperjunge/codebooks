@@ -1,6 +1,4 @@
-# codebooks
-
-**Let an AI agent work out what matters in a pile of texts, and keep it honest while it does.**
+# 📚 codebooks - discover the categories that fit your unstructured text
 
 Most annotation tools assume you already know your categories. `codebooks` is for the part
 before that: reading excavation reports, court rulings, patient notes or interviews, and
