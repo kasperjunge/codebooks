@@ -1,4 +1,6 @@
-# 📚 codebooks - discover the categories that fit your unstructured text
+# 📚 codebooks
+
+Discover the categories that fit your unstructured text.
 
 Most annotation tools assume you already know your categories. `codebooks` is for the part
 before that: reading excavation reports, court rulings, patient notes or interviews, and
