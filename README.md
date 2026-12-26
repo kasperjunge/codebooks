@@ -1,17 +1,36 @@
 # codebooks
 
-A command-line tool for developing a codebook: a description of what to mark in a set of
-texts, which questions to answer about them, and how to decide.
+**Let an AI agent work out what matters in a pile of texts, and keep it honest while it does.**
 
-It is made for an AI agent that reads unstructured text in a complex domain and works out
-how to structure it. The agent does the reading and judging. The tool checks its files,
-keeps versions, and shows what needs attention. It never calls a model.
+Most annotation tools assume you already know your categories. `codebooks` is for the part
+before that: reading excavation reports, court rulings, patient notes or interviews, and
+working out what to mark, which questions to ask, and how to decide the hard cases.
+
+Your agent does the reading and the judging. `codebooks` is the plain-code CLI it works
+with. It checks every file, keeps versions, and tells the agent what needs attention next.
+It never calls a model.
+
+What you end up with:
+
+- **A codebook**: the things to mark, the links between them and the questions to answer,
+  each with a definition, where its borders are, and real examples from your texts.
+- **Annotated texts**, each tied to the codebook version it was annotated with.
+- **A readable guide**, for the people or models that will annotate the rest.
+
+## Why not just prompt for a taxonomy?
+
+| Asking a model for categories | Developing a codebook with `codebooks` |
+|---|---|
+| Categories come from one pass over a sample | Categories are tested on new texts, round after round |
+| A quote may be paraphrased or made up | Every quote must be found in the text, word for word |
+| A forced choice hides what doesn't fit | `nothing_fits` and `unsure` are recorded, and point to what to fix |
+| A blank looks the same as "none" | "None", "nothing fits", "unsure" and "not looked at" are four different things |
+| Renaming a category breaks earlier results | Ids never change, entries are retired rather than deleted, and old annotations keep their meaning |
+| You stop when it feels done | A stopping signal counts new texts that changed nothing |
 
 ## How it works
 
-A codebook is a blank form. An annotation file is that form filled in for one text. The
-agent drafts the codebook, fills it in for real texts, and uses what doesn't fit to
-improve it.
+A codebook is a blank form. An annotation file is that form filled in for one text.
 
 | | Codebook | Annotations of one text |
 |---|---|---|
@@ -19,19 +38,67 @@ improve it.
 | **Links** | Relation types: "mark where finds were made" | Relations: the axe was found in the barrow |
 | **Questions** | Attributes: "what kind of fieldwork?" | Answers: excavation |
 
-Every choice can also be answered with `nothing_fits` (something may be missing from the
-codebook) or `unsure` (a definition may be unclear). A question left out means that nobody
-has looked.
+The agent goes round a loop until new texts stop teaching it anything:
 
-## Install
-
-```bash
-uv tool install .      # in a clone of this repository
+```mermaid
+flowchart LR
+    A[Read a few texts] --> B[Draft the codebook]
+    B --> C[check and save]
+    C --> D[Annotate new texts]
+    D --> E[status]
+    E --> F[Revise the codebook]
+    F --> C
+    E -- new texts change nothing --> G[guide]
 ```
 
-To teach an agent to use it, copy [skills/codebooks-cli](skills/codebooks-cli) to where
-your agent finds skills. For Claude Code that is `~/.claude/skills/`, or `.claude/skills/`
-in a project.
+`status` is where the learning happens. After one round on the example in
+[the skill](skills/codebooks-cli/SKILL.md), it says:
+
+```text
+$ codebooks status monuments
+Purpose: Compare prehistoric monuments across excavation reports.
+Latest version: 1 (2026-12-26: First draft from one report)
+Texts: 2, annotated: 1
+
+Texts not annotated (1)
+  - r13
+
+Nothing fits, so something may be missing from the codebook (1)
+  - r12: type of mention 3 "its eastern end"
+
+Unsure, so a definition may be unclear (1)
+  - r12: period for the text: The pottery may be Neolithic, but one sherd looks like Bronze Age work
+
+Not used in any text (3)
+  - category `survey` of `report_kind`
+  ...
+
+Stopping signal: 1 new text fully annotated since something was last added, retired or restored (version 1)
+```
+
+When the codebook changes, `status` also lists which earlier texts need rechecking, and
+why.
+
+## Get started
+
+Install the CLI with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv tool install git+https://github.com/kasperjunge/codebooks
+```
+
+Then teach your agent to use it: copy [skills/codebooks-cli](skills/codebooks-cli) to
+where your agent finds skills. For Claude Code that is `~/.claude/skills/`, or
+`.claude/skills/` in a project.
+
+Put your texts in a folder and ask, for example:
+
+> Develop a codebook for the reports in `monuments/texts`. I want to compare prehistoric
+> monuments across them.
+
+The agent will ask you about the purpose first, because the purpose decides which
+distinctions matter. It will come back to you with real borderline passages, not abstract
+questions.
 
 ## Commands
 
@@ -43,20 +110,20 @@ codebooks status monuments    # what to annotate, recheck or reconsider
 codebooks guide monuments     # write a readable guide.md
 ```
 
-The file formats, with a complete example, are in
-[the skill](skills/codebooks-cli/SKILL.md).
+The file formats, with a complete example, are in [the skill](skills/codebooks-cli/SKILL.md).
+The words we use are defined in [GLOSSARY.md](GLOSSARY.md).
 
-## Rules worth knowing
+## Rules it keeps
 
 - **An id never changes.** A name and a definition can.
 - **Saved entries are retired, not deleted,** so old annotations keep their meaning.
 - **An annotation file names the codebook version it follows** and is checked against that
-  version. `status` works out which texts a later change affects.
+  version.
 - **Texts never change.** `check` reports a text that differs from the last saved version.
 
-## Not covered
+## Not covered (yet)
 
-- Two mentions of the same thing are not joined together (coreference).
+- Joining two mentions of the same thing (coreference).
 - Events with named roles, and mentions made of several separate pieces.
 - Links between texts.
 - Comparing several annotators. There is one annotation file per text.
@@ -64,8 +131,9 @@ The file formats, with a complete example, are in
 
 ## Background
 
-[wiki/terms-and-practices.md](wiki/terms-and-practices.md) records what other fields call
-these things, and how they develop category systems.
+The approach borrows from qualitative content analysis, linguistic annotation and
+information extraction. [wiki/terms-and-practices.md](wiki/terms-and-practices.md) records
+what those fields call these things, and how they develop category systems, with sources.
 
 ## Development
 
