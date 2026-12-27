@@ -16,6 +16,10 @@ annotations.
 If `codebooks` is not found, ask the user how to install it. In a clone of its
 repository, `uv run codebooks` works.
 
+In a clone, `examples/monuments/README.md` walks through the report in the references
+and gives you a second report to annotate in a practice copy. Use the user's
+purpose and texts to decide which entries belong in their own codebook.
+
 ## Before you start
 
 Agree on the **purpose** with the user. It decides which distinctions matter, so don't

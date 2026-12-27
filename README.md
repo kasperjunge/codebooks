@@ -21,6 +21,26 @@ What you end up with:
 - **Annotated texts**, each tied to the codebook version it was annotated with.
 - **A readable guide**, for the people or models that will annotate the rest.
 
+**Early development.** The CLI and file formats may change. Keep a backup of your
+codebook folder before upgrading.
+
+## Try it with two reports
+
+![The viewer shows a selected long barrow, its length and definition, and an uncertain period](assets/viewer.png)
+
+With [uv](https://docs.astral.sh/uv/) installed, try the example without an agent.
+
+```bash
+git clone https://github.com/kasperjunge/codebooks.git
+cd codebooks
+uv run codebooks status examples/monuments
+uv run codebooks view examples/monuments
+```
+
+Open the printed link and select the long barrow. The [walkthrough](examples/monuments/)
+shows where its length comes from and why the period was left open. Try the second
+report yourself or give the included prompt to your agent. Press Ctrl+C to stop the viewer.
+
 ## Where do codebooks come from?
 
 In qualitative content analysis, researchers use a codebook to define categories and
@@ -66,9 +86,9 @@ In the [excavation report example](skills/codebooks-cli/references/annotations.m
 end”, and the pottery points to two possible periods.
 
 ```text
-$ codebooks status monuments
+$ codebooks status examples/monuments
 Purpose: Compare prehistoric monuments across excavation reports.
-Latest version: 1 (2026-12-26: First draft from one report)
+Latest version: 1 (2026-12-27: First draft from one report)
 Texts: 2, annotated: 1
 
 To do
@@ -103,6 +123,10 @@ uv tool install git+https://github.com/kasperjunge/codebooks
 Then teach your agent to use it: copy [skills/codebooks-cli](skills/codebooks-cli) to
 where your agent finds skills. For Claude Code that is `~/.claude/skills/`, or
 `.claude/skills/` in a project.
+
+**Before sharing sensitive texts**, check where your agent sends data and what it
+retains. The CLI works locally. Your agent may send texts to an external service.
+The codebook, guide and annotation files can contain exact quotes.
 
 Put your texts in a folder and ask, for example:
 
@@ -167,9 +191,14 @@ into `src/codebooks/viewer/app/`, which is committed so that installing needs no
 
 See the [brand guide](BRAND.md) for Tabby, the project colors and the GitHub social preview.
 
+## Contributions
+
+We aren't accepting outside contributions or pull requests at the moment.
+See [our contribution policy](CONTRIBUTING.md).
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The viewer includes [third-party software and notices](src/codebooks/viewer/app/THIRD-PARTY.md).
 
 <p align="center">
   <img src="assets/tabby/sleeping.png" width="120" alt="Tabby asleep on a stack of books">

@@ -1,0 +1,47 @@
+name: Checks
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run --locked ruff check
+      - run: uv run --locked pytest
+      - name: Install the wheel and check the example
+        run: |
+          uv build
+          uv venv "$RUNNER_TEMP/installed"
+          uv pip install --python "$RUNNER_TEMP/installed/bin/python" dist/*.whl
+          "$RUNNER_TEMP/installed/bin/codebooks" status examples/monuments
+          unzip -t dist/*.whl 'codebooks/viewer/app/index.html'
+          unzip -p dist/*.whl 'codebooks/viewer/app/THIRD-PARTY.md' | grep 'Lucide Icons' >/dev/null
+
+  viewer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: viewer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Check committed viewer and notices
+        run: |
+          git diff --exit-code -- ../src/codebooks/viewer/app
+          test -z "$(git ls-files --others --exclude-standard -- ../src/codebooks/viewer/app)"

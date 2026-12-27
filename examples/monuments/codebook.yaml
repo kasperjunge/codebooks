@@ -1,0 +1,46 @@
+purpose: Compare prehistoric monuments across excavation reports.
+
+mention_types:
+  - id: burial_mound
+    name: Burial mound            # optional; can be changed later, the id cannot
+    definition: A constructed mound that covers one or more graves.
+    use_when: The text identifies one specific mound.
+    not_when: The mound is natural, or the text is about mounds in general.
+    attributes:
+      - id: length_m
+        definition: The length of the mound in metres.
+        answer: number
+        min: 0                    # allow [] if no length is given
+  - id: long_barrow
+    parent: burial_mound
+    definition: A burial mound that is long rather than round.
+    not_when: The text does not give the shape. Use burial_mound.
+    examples:
+      - text: r12
+        quote: 'a long barrow at the northern field edge'
+  - id: find
+    definition: An object that was found during the fieldwork.
+    not_when: It is part of a building or a grave. That is not an object.
+
+relation_types:
+  - id: found_in
+    definition: The find was made inside the monument.
+    from: [find]                  # their subtypes are allowed too
+    to: [burial_mound]
+
+attributes:                       # questions about the whole text
+  - id: report_kind
+    definition: What kind of fieldwork the text describes.
+    categories:
+      - id: excavation
+        definition: The ground was opened.
+      - id: survey
+        definition: The site was recorded without digging.
+  - id: period
+    definition: The period the site is dated to.
+    max: unlimited
+    categories:
+      - id: neolithic
+        definition: Dated to the Neolithic.
+      - id: bronze_age
+        definition: Dated to the Bronze Age.

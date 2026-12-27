@@ -6,11 +6,13 @@ JSON under `/api/`.
 
 ```bash
 cd viewer
-npm install
+npm ci
+npm run check
 npm run build        # writes ../src/codebooks/viewer/app/, which is committed
 npm run dev          # live reload on :5173; run `codebooks view FOLDER` alongside for /api
 ```
 
+The build writes third-party notices to `app/THIRD-PARTY.md`.
 Rebuild and commit `app/` after every change here, so installs need no Node.
 
 - `src/lib/state.svelte.js`: the folder, the codebook as lookup tables, colours and filters.

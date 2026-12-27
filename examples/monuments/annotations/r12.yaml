@@ -1,0 +1,21 @@
+codebook_version: 1
+by: claude
+mentions:
+  - id: 1
+    type: long_barrow
+    quote: 'a long barrow at the northern field edge'
+    answers:
+      length_m: 42
+  - id: 2
+    type: find
+    quote: 'A flint axe'
+  - id: 3
+    type: nothing_fits
+    quote: 'its eastern end'
+relations:
+  - type: found_in
+    from: 2
+    to: 1
+answers:
+  report_kind: excavation
+  period: {unsure: 'The pottery may be Neolithic, but one sherd looks like Bronze Age work'}
